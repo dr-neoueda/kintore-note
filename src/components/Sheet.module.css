@@ -10,7 +10,11 @@
 
 .sheet {
   width: 100%;
-  max-height: 88dvh;
+  /*
+   * 画面ではなく背面の膜に対する割合で決める。
+   * キーボードが出ている間は膜が見えている範囲に縮むので、シートもその中に収まる。
+   */
+  max-height: 88%;
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -19,6 +23,23 @@
   border-top: 1px solid var(--border);
   padding-bottom: var(--safe-bottom);
   animation: slide-up 0.2s ease;
+}
+
+.tall {
+  height: 88%;
+}
+
+/*
+ * キーボードが出ている間は、候補を1件でも多く見せるため上に伸ばす。
+ * 下端はキーボードに接するので、ホームインジケーターぶんの余白も要らない。
+ */
+.keyboardOpen .sheet {
+  max-height: calc(100% - var(--safe-top) - var(--space-2));
+  padding-bottom: 0;
+}
+
+.keyboardOpen .tall {
+  height: calc(100% - var(--safe-top) - var(--space-2));
 }
 
 .header {

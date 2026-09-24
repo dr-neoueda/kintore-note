@@ -75,7 +75,7 @@ export function ExercisePickerSheet({
   }
 
   return (
-    <Sheet isOpen={isOpen} title="種目を追加" onClose={onClose}>
+    <Sheet isOpen={isOpen} title="種目を追加" onClose={onClose} isTall>
       <input
         className={styles.search}
         type="search"

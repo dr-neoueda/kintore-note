@@ -136,7 +136,7 @@ export function FoodPickerSheet({
   const hasKeyword = keyword.trim() !== ''
 
   return (
-    <Sheet isOpen={isOpen} title="食品を選ぶ" onClose={onClose}>
+    <Sheet isOpen={isOpen} title="食品を選ぶ" onClose={onClose} isTall>
       <div className={styles.search}>
         <label className="visually-hidden" htmlFor="food-search">
           食品名で探す
