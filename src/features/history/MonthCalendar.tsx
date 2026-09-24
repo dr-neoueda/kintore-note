@@ -1,12 +1,6 @@
 import { useState } from 'react'
-import { ChevronRightIcon } from '@/components/icons'
-import {
-  WEEKDAY_LABELS,
-  addMonths,
-  buildMonthGrid,
-  formatMonthLabel,
-  toMonthKey,
-} from '@/domain/calendar'
+import { MonthNavigator } from '@/components/MonthNavigator'
+import { buildMonthGrid, formatMonthLabel, toMonthKey } from '@/domain/calendar'
 import type { DateKey } from '@/domain/date'
 import styles from './MonthCalendar.module.css'
 
@@ -32,38 +26,7 @@ export function MonthCalendar({ todayKey, recordedDates, onSelect }: MonthCalend
 
   return (
     <section className={styles.calendar} aria-label="日付を選ぶ">
-      <div className={styles.header}>
-        <button
-          type="button"
-          className={styles.navButton}
-          onClick={() => setMonthKey(addMonths(monthKey, -1))}
-          aria-label="前の月"
-        >
-          <span className={styles.chevronLeft}>
-            <ChevronRightIcon size={18} />
-          </span>
-        </button>
-
-        <h2 className={styles.monthLabel}>{formatMonthLabel(monthKey)}</h2>
-
-        <button
-          type="button"
-          className={styles.navButton}
-          onClick={() => setMonthKey(addMonths(monthKey, 1))}
-          disabled={isCurrentMonth}
-          aria-label="次の月"
-        >
-          <ChevronRightIcon size={18} />
-        </button>
-      </div>
-
-      <div className={styles.weekdays} aria-hidden="true">
-        {WEEKDAY_LABELS.map((label) => (
-          <span key={label} className={styles.weekday}>
-            {label}
-          </span>
-        ))}
-      </div>
+      <MonthNavigator monthKey={monthKey} onChange={setMonthKey} canGoNext={!isCurrentMonth} />
 
       <div className={styles.grid}>
         {weeks.flat().map((date, index) => {

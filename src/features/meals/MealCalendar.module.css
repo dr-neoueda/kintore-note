@@ -1,0 +1,114 @@
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.blank {
+  aspect-ratio: 1;
+}
+
+/*
+ * 輪は枠いっぱいに重ね、数字はその中央に置く。
+ * 輪の大きさを数字の大きさに依存させない（端末の文字の描き方で崩れないように）。
+ */
+.day {
+  position: relative;
+  aspect-ratio: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.day:disabled {
+  opacity: 0.25;
+}
+
+.day:not(:disabled):active {
+  opacity: 0.5;
+}
+
+.ring {
+  position: absolute;
+  inset: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  pointer-events: none;
+}
+
+.dayNumber {
+  position: relative;
+  line-height: 1;
+}
+
+/* 色を使えないため、今日は地の濃さと字の太さで示す。 */
+.today {
+  background: var(--surface-raised);
+  font-weight: 800;
+}
+
+.legend {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.legendRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.legendRing {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.swatch {
+  width: 14px;
+  height: 5px;
+  border-radius: 1px;
+}
+
+.swatchEaten {
+  background: var(--accent);
+}
+
+.swatchSkipped {
+  background: var(--text-faint);
+}
+
+.swatchMissing {
+  background: var(--border);
+}
+
+.hint {
+  line-height: 1.6;
+}

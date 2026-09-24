@@ -1,0 +1,26 @@
+/* 大きさは使う側で決める。CSS の読み込み順で上書きの勝ち負けが変わらないように。 */
+.ring {
+  display: block;
+}
+
+.segment {
+  fill: none;
+  stroke-width: 4.5;
+  stroke-linecap: butt;
+}
+
+/*
+ * 白黒のため、濃さの3段階で見分ける。
+ * 食べた記録は最も濃く、未記録は輪の下地だけが見える（＝欠けて見える）。
+ */
+.eaten {
+  stroke: var(--accent);
+}
+
+.skipped {
+  stroke: var(--text-faint);
+}
+
+.missing {
+  stroke: var(--border);
+}

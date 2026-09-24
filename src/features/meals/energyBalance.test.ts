@@ -13,6 +13,7 @@ const day = (date: string, kcal: number): MealDaySummary => ({
   date,
   nutrition: { ...EMPTY_NUTRITION, kcal },
   itemCount: 1,
+  mealStatus: { breakfast: 'eaten', lunch: 'eaten', dinner: 'eaten' },
 })
 
 const expenditure = (
