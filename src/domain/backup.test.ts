@@ -21,6 +21,7 @@ const emptyData: BackupData = {
   mealTemplates: [],
   measurements: [],
   cardioSessions: [],
+  skippedMeals: [],
   settings: null,
 }
 
@@ -328,6 +329,57 @@ describe('古いバックアップの取り込み', () => {
     expect(normalized.customFoods).toEqual([])
     expect(normalized.mealTemplates).toEqual([])
     expect(normalized.cardioSessions).toEqual([])
+    expect(normalized.skippedMeals).toEqual([])
+  })
+
+  test('「食べなかった」は3食のものだけを、同じ日・区分で1件に絞って取り込む', () => {
+    // Arrange: 手で直したファイルに、壊れた記録や重複が混ざっている
+    const withSkips = {
+      ...oldData,
+      skippedMeals: [
+        { id: 1, date: '2026-09-24', mealType: 'breakfast', recordedAt: '2026-09-24T09:00:00.000Z' },
+        { id: 2, date: '2026-09-24', mealType: 'breakfast', recordedAt: '2026-09-24T10:00:00.000Z' },
+        { id: 3, date: '2026-09-24', mealType: 'snack', recordedAt: '2026-09-24T10:00:00.000Z' },
+        { id: 4, date: '9/24', mealType: 'lunch', recordedAt: '' },
+      ],
+    } as unknown as Parameters<typeof normalizeBackupData>[0]
+
+    // Act
+    const { skippedMeals } = normalizeBackupData(withSkips)
+
+    // Assert: 同じ日・区分が2件あると、取り込みが一意制約で失敗する
+    expect(skippedMeals).toHaveLength(1)
+    expect(skippedMeals[0]?.mealType).toBe('breakfast')
+  })
+
+  test('食べた記録がある区分の「食べなかった」は取り込まない', () => {
+    // Arrange: 残すと、あとで食べた記録を消したときに「食べなかった」が現れる
+    const conflicting = {
+      ...oldData,
+      meals: [
+        {
+          id: 1,
+          date: '2026-09-24',
+          mealType: 'dinner',
+          foodId: '1',
+          foodName: 'バナナ',
+          grams: 90,
+          nutrition: { kcal: 84, protein: 1, fat: 0, carb: 20, fiber: 1, salt: 0 },
+          order: 1,
+          recordedAt: '2026-09-24T19:00:00.000Z',
+        },
+      ],
+      skippedMeals: [
+        { id: 1, date: '2026-09-24', mealType: 'dinner', recordedAt: '2026-09-24T20:00:00.000Z' },
+        { id: 2, date: '2026-09-24', mealType: 'lunch', recordedAt: '2026-09-24T13:00:00.000Z' },
+      ],
+    } as unknown as Parameters<typeof normalizeBackupData>[0]
+
+    // Act
+    const { skippedMeals } = normalizeBackupData(conflicting)
+
+    // Assert
+    expect(skippedMeals.map((skip) => skip.mealType)).toEqual(['lunch'])
   })
 
   test('献立から、使わなくなった「入れる区分」を落とす', () => {
@@ -414,6 +466,9 @@ describe('書き出したものを読み戻す', () => {
         recordedAt: '2026-08-09T18:00:00.000Z',
       },
     ],
+    skippedMeals: [
+      { id: 1, date: '2026-08-09', mealType: 'lunch', recordedAt: '2026-08-09T13:00:00.000Z' },
+    ],
     settings: null,
   } as unknown as Parameters<typeof createBackupFile>[0]
 
@@ -430,6 +485,7 @@ describe('書き出したものを読み戻す', () => {
     expect(restored.mealTemplates).toHaveLength(1)
     expect(restored.measurements).toHaveLength(1)
     expect(restored.cardioSessions).toHaveLength(1)
+    expect(restored.skippedMeals).toHaveLength(1)
   })
 
   test('献立の中身も残る', () => {

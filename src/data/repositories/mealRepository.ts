@@ -33,7 +33,12 @@ function requireValidGrams(grams: number): number {
   return grams
 }
 
-/** 食べたものを記録する。並び順は同じ日・同じ区分の中で自動採番する。 */
+/**
+ * 食べたものを記録する。並び順は同じ日・同じ区分の中で自動採番する。
+ *
+ * 同じ区分に「食べなかった」が付いていれば外す。
+ * 食べたものを記録した時点で、食べなかったという記録は誤りになるため。
+ */
 export async function addMealEntry(input: NewMealEntry): Promise<MealEntryId> {
   if (!isValidDateKey(input.date)) {
     throw new ValidationError('日付の形式が正しくありません')
@@ -41,12 +46,14 @@ export async function addMealEntry(input: NewMealEntry): Promise<MealEntryId> {
   const foodName = requireNonEmpty(input.foodName, '食品名')
   const grams = requireValidGrams(input.grams)
 
-  return db.transaction('rw', db.meals, async () => {
+  return db.transaction('rw', db.meals, db.skippedMeals, async () => {
     const sameDay = await db.meals
       .where('[date+mealType]')
       .equals([input.date, input.mealType])
       .toArray()
     const nextOrder = sameDay.reduce((max, entry) => Math.max(max, entry.order), 0) + 1
+
+    await db.skippedMeals.where('[date+mealType]').equals([input.date, input.mealType]).delete()
 
     return db.meals.add({ ...input, foodName, grams, order: nextOrder })
   })
@@ -63,7 +70,15 @@ export async function updateMealEntry(
   patch: MealEntryPatch,
 ): Promise<void> {
   if (patch.grams !== undefined) requireValidGrams(patch.grams)
-  await db.meals.update(id, patch)
+
+  await db.transaction('rw', db.meals, db.skippedMeals, async () => {
+    const current = await db.meals.get(id)
+    // 別の区分へ移すなら、移し先の「食べなかった」は誤りになる
+    if (current !== undefined && patch.mealType !== undefined) {
+      await db.skippedMeals.where('[date+mealType]').equals([current.date, patch.mealType]).delete()
+    }
+    await db.meals.update(id, patch)
+  })
 }
 
 export async function deleteMealEntry(id: MealEntryId): Promise<void> {

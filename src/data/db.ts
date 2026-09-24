@@ -17,6 +17,7 @@ import type {
   MuscleArchitecture,
   MuscleGroup,
   ProgressionTarget,
+  SkippedMeal,
   Workout,
   WorkoutSet,
   WorkoutTemplate,
@@ -76,6 +77,7 @@ export class KintoreDatabase extends Dexie {
   declare measurements: Table<BodyMeasurement, number>
   declare cardioSessions: Table<CardioSession, number>
   declare backupTargets: Table<BackupTarget, number>
+  declare skippedMeals: Table<SkippedMeal, number>
 
   /** データベース名を差し替えられるようにしているのは、移行のテストのため。 */
   constructor(databaseName: string = DATABASE_NAME) {
@@ -207,6 +209,11 @@ export class KintoreDatabase extends Dexie {
     // 端末とブラウザに紐づくため、バックアップの中身には含めない。
     this.version(9).stores({
       backupTargets: 'id',
+    })
+
+    // v12: 「食べなかった」の記録を追加。同じ日・同じ区分に2件は持たない。
+    this.version(12).stores({
+      skippedMeals: '++id, date, &[date+mealType]',
     })
   }
 }

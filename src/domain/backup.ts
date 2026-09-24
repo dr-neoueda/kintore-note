@@ -18,17 +18,19 @@ import type {
   MuscleArchitecture,
   MuscleGroup,
   ProgressionTarget,
+  SkippedMeal,
   Workout,
   WorkoutSet,
   WorkoutTemplate,
 } from './types'
-import { MUSCLE_GROUPS } from './types'
+import { MUSCLE_GROUPS, isMainMealType } from './types'
 import {
   CARDIO_ACTIVITIES,
   CARDIO_INTENSITIES,
   type CardioActivity,
   type CardioIntensity,
 } from './cardio'
+import { isValidDateKey } from './date'
 import type { Nutrition } from './nutrition'
 import { MEAL_TYPES } from './types'
 import { ValidationError } from './validation'
@@ -49,6 +51,7 @@ export interface BackupData {
   readonly mealTemplates: readonly MealTemplate[]
   readonly measurements: readonly BodyMeasurement[]
   readonly cardioSessions: readonly CardioSession[]
+  readonly skippedMeals: readonly SkippedMeal[]
   readonly settings: AppSettings | null
 }
 
@@ -58,13 +61,14 @@ export interface BackupData {
  */
 export type IncomingBackupData = Omit<
   BackupData,
-  'meals' | 'customFoods' | 'mealTemplates' | 'measurements' | 'cardioSessions'
+  'meals' | 'customFoods' | 'mealTemplates' | 'measurements' | 'cardioSessions' | 'skippedMeals'
 > & {
   readonly meals?: readonly MealEntry[]
   readonly customFoods?: readonly CustomFood[]
   readonly mealTemplates?: readonly MealTemplate[]
   readonly measurements?: readonly BodyMeasurement[]
   readonly cardioSessions?: readonly CardioSession[]
+  readonly skippedMeals?: readonly SkippedMeal[]
 }
 
 export interface BackupFile {
@@ -287,6 +291,37 @@ function normalizeMealTemplate(raw: MealTemplate): MealTemplate {
   }
 }
 
+/**
+ * 「食べなかった」を取り込める形に絞る。
+ *
+ * - 同じ日・同じ区分が2件あると一意制約で取り込み全体が失敗するため、先に来た方だけを残す
+ * - 食べた記録がある区分のものは落とす。アプリの中では同居させない約束で、
+ *   残すと、あとで食べた記録を消したときに「食べなかった」が現れてしまう
+ */
+function normalizeSkippedMeals(
+  raw: readonly SkippedMeal[],
+  meals: readonly MealEntry[],
+): SkippedMeal[] {
+  /** すでに埋まっている日・区分。食べた記録と、先に取り込んだ「食べなかった」。 */
+  const occupied = new Set(meals.map((meal) => `${meal.date}:${meal.mealType}`))
+
+  return raw
+    .filter((skip) => {
+      const source = skip as unknown as Record<string, unknown>
+      if (typeof source.date !== 'string' || !isValidDateKey(source.date)) return false
+      if (!isMainMealType(source.mealType as MealType)) return false
+
+      const key = `${source.date}:${String(source.mealType)}`
+      if (occupied.has(key)) return false
+      occupied.add(key)
+      return true
+    })
+    .map((skip) => ({
+      ...skip,
+      recordedAt: typeof skip.recordedAt === 'string' ? skip.recordedAt : '',
+    }))
+}
+
 function normalizeTemplate(raw: WorkoutTemplate): WorkoutTemplate {
   const source = raw as unknown as Record<string, unknown>
 
@@ -333,18 +368,20 @@ function migrateWorkoutWeights(
 export function normalizeBackupData(data: IncomingBackupData): BackupData {
   const workouts = data.workouts.map(normalizeWorkout)
   const measurements = (data.measurements ?? []).map(normalizeMeasurement)
+  // 食事の記録は後から足した項目のため、持たないバックアップがある
+  const meals = (data.meals ?? []).map(normalizeMealEntry)
 
   return {
     exercises: data.exercises.map(normalizeExercise),
     workouts,
     sets: data.sets.map(normalizeSet),
     templates: data.templates.map(normalizeTemplate),
-    // 食事の記録は後から足した項目のため、持たないバックアップがある
-    meals: (data.meals ?? []).map(normalizeMealEntry),
+    meals,
     customFoods: (data.customFoods ?? []).map(normalizeCustomFood),
     mealTemplates: (data.mealTemplates ?? []).map(normalizeMealTemplate),
     measurements: [...measurements, ...migrateWorkoutWeights(workouts, measurements)],
     cardioSessions: (data.cardioSessions ?? []).map(normalizeCardioSession),
+    skippedMeals: normalizeSkippedMeals(data.skippedMeals ?? [], meals),
     settings: data.settings,
   }
 }
@@ -408,6 +445,7 @@ export function parseBackup(json: string): BackupFile {
       mealTemplates: optionalArray<MealTemplate>(data.mealTemplates),
       measurements: optionalArray<BodyMeasurement>(data.measurements),
       cardioSessions: optionalArray<CardioSession>(data.cardioSessions),
+      skippedMeals: optionalArray<SkippedMeal>(data.skippedMeals),
       settings: isRecord(data.settings) ? (data.settings as unknown as AppSettings) : null,
     }),
   }

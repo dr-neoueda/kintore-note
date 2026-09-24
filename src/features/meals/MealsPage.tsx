@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/components/PageHeader'
-import { ChevronRightIcon, CopyIcon, PlusIcon } from '@/components/icons'
+import { ChevronRightIcon, CopyIcon } from '@/components/icons'
 import { getSettings } from '@/data/repositories/settingsRepository'
 import {
   addMealEntry,
@@ -13,6 +13,11 @@ import {
 } from '@/data/repositories/mealRepository'
 import { listMealTemplates } from '@/data/repositories/mealTemplateRepository'
 import { listSetsByWorkout } from '@/data/repositories/setRepository'
+import {
+  listSkippedMealsByDate,
+  markMealSkipped,
+  unmarkMealSkipped,
+} from '@/data/repositories/skippedMealRepository'
 import { getWorkoutByDate } from '@/data/repositories/workoutRepository'
 import { useDailyEnergy } from '../today/useDailyEnergy'
 import { addDaysToDateKey as shiftDate } from '@/domain/date'
@@ -22,15 +27,18 @@ import { sumNutrition, type Nutrition } from '@/domain/nutrition'
 import { DEFAULT_NUTRITION_TARGET } from '@/domain/nutritionTarget'
 import {
   MEAL_TYPES,
-  MEAL_TYPE_LABELS,
+  isMainMealType,
+  type MainMealType,
   type MealEntry,
   type MealTemplate,
   type MealType,
 } from '@/domain/types'
+import { ValidationError } from '@/domain/validation'
 import { useTodayKey } from '@/hooks/useTodayKey'
 import { CreateCustomFoodSheet } from './CreateCustomFoodSheet'
 import { FoodPickerSheet } from './FoodPickerSheet'
 import { MealEntrySheet } from './MealEntrySheet'
+import { MealSection } from './MealSection'
 import { NutritionSummary } from './NutritionSummary'
 import { useFoodCatalog } from './useFoodCatalog'
 import styles from './MealsPage.module.css'
@@ -67,6 +75,7 @@ export function MealsPage() {
 
   const settings = useLiveQuery(() => getSettings(), [])
   const entries = useLiveQuery(() => listMealEntriesByDate(date), [date])
+  const skippedMeals = useLiveQuery(() => listSkippedMealsByDate(date), [date])
   // 消費エネルギーの計算にその日のセットが要る
   const workoutSets = useLiveQuery(async () => {
     const workout = await getWorkoutByDate(date)
@@ -78,11 +87,13 @@ export function MealsPage() {
   const [entryTarget, setEntryTarget] = useState<EntryTarget | null>(null)
   const [creatingName, setCreatingName] = useState<string | null>(null)
   const [pendingMealType, setPendingMealType] = useState<MealType>('breakfast')
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const energy = useDailyEnergy(date, workoutSets ?? [])
   const templates = useLiveQuery(() => listMealTemplates(), [])
   const yesterday = shiftDate(date, -1)
   const yesterdayEntries = useLiveQuery(() => listMealEntriesByDate(yesterday), [yesterday])
+  const yesterdaySkips = useLiveQuery(() => listSkippedMealsByDate(yesterday), [yesterday])
 
   const entriesByType = useMemo(() => {
     const grouped = new Map<MealType, MealEntry[]>()
@@ -90,6 +101,11 @@ export function MealsPage() {
     for (const entry of entries ?? []) grouped.get(entry.mealType)?.push(entry)
     return grouped
   }, [entries])
+
+  const skippedTypes = useMemo(
+    () => new Set<MealType>((skippedMeals ?? []).map((skip) => skip.mealType)),
+    [skippedMeals],
+  )
 
   const total = useMemo(
     () => sumNutrition((entries ?? []).map((entry) => entry.nutrition)),
@@ -165,6 +181,24 @@ export function MealsPage() {
     await deleteMealEntry(entryTarget.entry.id)
   }
 
+  /** その場で保存する操作。失敗したら理由を画面に出す。 */
+  const runAction = async (action: () => Promise<void>) => {
+    setActionError(null)
+    try {
+      await action()
+    } catch (cause) {
+      setActionError(
+        cause instanceof ValidationError ? cause.message : '記録を保存できませんでした',
+      )
+    }
+  }
+
+  const skipMeal = (mealType: MainMealType) =>
+    runAction(() => markMealSkipped(date, mealType, new Date().toISOString()))
+
+  const unskipMeal = (mealType: MainMealType) =>
+    runAction(() => unmarkMealSkipped(date, mealType))
+
   /**
    * 献立をまとめて入れる。
    * 区分は献立ではなく、開いている場所（朝食・昼食…）で決まる。
@@ -186,11 +220,15 @@ export function MealsPage() {
     }
   }
 
-  /** 前の日と同じ内容にする。毎日ほぼ同じものを食べる日の入力を省く。 */
+  /**
+   * 前の日と同じ内容にする。毎日ほぼ同じものを食べる日の入力を省く。
+   * 「食べなかった」もなぞる。朝食を抜くのが習慣なら、それも同じだから。
+   */
   const copyYesterday = async () => {
     const recordedAt = new Date().toISOString()
+    const copied = yesterdayEntries ?? []
 
-    for (const entry of yesterdayEntries ?? []) {
+    for (const entry of copied) {
       await addMealEntry({
         date,
         mealType: entry.mealType,
@@ -201,10 +239,17 @@ export function MealsPage() {
         recordedAt,
       })
     }
+
+    const eatenTypes = new Set(copied.map((entry) => entry.mealType))
+    for (const skip of yesterdaySkips ?? []) {
+      if (eatenTypes.has(skip.mealType)) continue
+      await markMealSkipped(date, skip.mealType, recordedAt)
+    }
   }
 
   const hasEntries = (entries ?? []).length > 0
-  const canCopyYesterday = !hasEntries && (yesterdayEntries ?? []).length > 0
+  const hasSkips = (skippedMeals ?? []).length > 0
+  const canCopyYesterday = !hasEntries && !hasSkips && (yesterdayEntries ?? []).length > 0
 
   return (
     <>
@@ -250,50 +295,39 @@ export function MealsPage() {
         />
 
         {canCopyYesterday && (
-          <button type="button" className="btn btn-block" onClick={copyYesterday}>
+          <button
+            type="button"
+            className="btn btn-block"
+            onClick={() => void runAction(copyYesterday)}
+          >
             <CopyIcon size={18} />
             前の日と同じにする
           </button>
         )}
 
 
-        {MEAL_TYPES.map((mealType) => {
-          const items = entriesByType.get(mealType) ?? []
-          const sectionTotal = sumNutrition(items.map((entry) => entry.nutrition))
+        {actionError !== null && (
+          <p className={styles.error} role="alert">
+            {actionError}
+          </p>
+        )}
 
-          return (
-            <section key={mealType} className={styles.section}>
-              <div className={styles.sectionHeader}>
-                <h2 className={styles.sectionTitle}>{MEAL_TYPE_LABELS[mealType]}</h2>
-                <span className={styles.sectionKcal}>{sectionTotal.kcal} kcal</span>
-              </div>
-
-              {items.map((entry) => (
-                <button
-                  key={entry.id}
-                  type="button"
-                  className={styles.entry}
-                  onClick={() => openEntry(entry)}
-                  aria-label={`${entry.foodName}の記録を編集`}
-                >
-                  <span className={styles.entryName}>{entry.foodName}</span>
-                  <span className={styles.entryMeta}>
-                    {entry.grams} g · {entry.nutrition.kcal} kcal
-                  </span>
-                </button>
-              ))}
-
-              <button
-                type="button"
-                className={styles.addButton}
-                onClick={() => openPicker(mealType)}
-              >
-                <PlusIcon size={18} />
-                {MEAL_TYPE_LABELS[mealType]}に追加
-              </button>
-            </section>
-          )
-        })}
+        {MEAL_TYPES.map((mealType) => (
+          <MealSection
+            key={mealType}
+            mealType={mealType}
+            entries={entriesByType.get(mealType) ?? []}
+            isSkipped={skippedTypes.has(mealType)}
+            onOpenEntry={openEntry}
+            onAdd={() => openPicker(mealType)}
+            onSkip={() => {
+              if (isMainMealType(mealType)) void skipMeal(mealType)
+            }}
+            onUnskip={() => {
+              if (isMainMealType(mealType)) void unskipMeal(mealType)
+            }}
+          />
+        ))}
       </div>
 
       <FoodPickerSheet

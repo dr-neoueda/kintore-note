@@ -6,6 +6,7 @@ import { collectBackupData, replaceAllData } from './backupRepository'
 import { createExercise, listAllExercises } from './exerciseRepository'
 import { addSet, listSetsByWorkout } from './setRepository'
 import { getSettings, updateSettings } from './settingsRepository'
+import { listAllSkippedMeals, markMealSkipped } from './skippedMealRepository'
 import { createTemplate, listTemplates } from './templateRepository'
 import { getOrCreateWorkoutByDate, listRecentWorkouts } from './workoutRepository'
 
@@ -43,6 +44,7 @@ async function seedSampleData(): Promise<void> {
   await updateSettings({
     restSecByMuscleGroup: { ...DEFAULT_REST_SEC_BY_MUSCLE_GROUP, chest: 200 },
   })
+  await markMealSkipped('2026-08-02', 'breakfast', NOW)
 }
 
 describe('collectBackupData', () => {
@@ -58,6 +60,7 @@ describe('collectBackupData', () => {
     expect(data.workouts).toHaveLength(1)
     expect(data.sets).toHaveLength(1)
     expect(data.templates).toHaveLength(1)
+    expect(data.skippedMeals).toHaveLength(1)
     expect(data.settings?.restSecByMuscleGroup.chest).toBe(200)
   })
 
@@ -87,6 +90,7 @@ describe('replaceAllData', () => {
     expect(workouts).toHaveLength(1)
     expect(await listSetsByWorkout(workouts[0]!.id!)).toHaveLength(1)
     expect(await listTemplates()).toHaveLength(1)
+    expect(await listAllSkippedMeals()).toHaveLength(1)
     expect((await getSettings()).restSecByMuscleGroup.chest).toBe(200)
   })
 

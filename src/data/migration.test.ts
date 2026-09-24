@@ -213,3 +213,50 @@ describe('v1 のデータベースを現在のスキーマへ移行する', () =
     expect(measurements[0]?.bodyFatPercent).toBeNull()
   })
 })
+
+/** v11 当時のスキーマ。「食べなかった」を足す直前で、いま使われている端末の多くはここにいる。 */
+const V11_STORES = {
+  ...V1_STORES,
+  meals: '++id, date, [date+mealType]',
+  customFoods: '++id, &name',
+  mealTemplates: '++id, order',
+  measurements: '++id, &date',
+  cardioSessions: '++id, date',
+  backupTargets: 'id',
+}
+
+describe('v11 のデータベースを現在のスキーマへ移行する', () => {
+  test('食事の記録を残したまま、「食べなかった」を記録できるようになる', async () => {
+    // Arrange
+    const legacy = new Dexie(TEST_DATABASE_NAME)
+    legacy.version(11).stores(V11_STORES)
+    await legacy.open()
+    await legacy.table('meals').add({
+      date: '2026-09-23',
+      mealType: 'breakfast',
+      foodId: '1',
+      foodName: 'バナナ',
+      grams: 90,
+      nutrition: { kcal: 84, protein: 1, fat: 0, carb: 20, fiber: 1, salt: 0 },
+      order: 1,
+      recordedAt: '2026-09-23T08:00:00.000Z',
+    })
+    legacy.close()
+
+    // Act
+    const db = await openUpgraded()
+    await db.skippedMeals.add({
+      date: '2026-09-23',
+      mealType: 'lunch',
+      recordedAt: '2026-09-23T13:00:00.000Z',
+    })
+    const meals = await db.meals.toArray()
+    const skipped = await db.skippedMeals.where('[date+mealType]').equals(['2026-09-23', 'lunch']).toArray()
+    db.close()
+
+    // Assert
+    expect(meals).toHaveLength(1)
+    expect(meals[0]?.foodName).toBe('バナナ')
+    expect(skipped).toHaveLength(1)
+  })
+})

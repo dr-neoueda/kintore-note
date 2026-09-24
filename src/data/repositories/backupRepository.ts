@@ -19,6 +19,7 @@ export async function collectBackupData(): Promise<BackupData> {
     mealTemplates,
     measurements,
     cardioSessions,
+    skippedMeals,
     settings,
   ] = await Promise.all([
       db.exercises.toArray(),
@@ -30,6 +31,7 @@ export async function collectBackupData(): Promise<BackupData> {
       db.mealTemplates.toArray(),
       db.measurements.toArray(),
       db.cardioSessions.toArray(),
+      db.skippedMeals.toArray(),
       db.settings.get(SETTINGS_ID),
     ])
 
@@ -43,6 +45,7 @@ export async function collectBackupData(): Promise<BackupData> {
     mealTemplates,
     measurements,
     cardioSessions,
+    skippedMeals,
     settings: settings ?? null,
   }
 }
@@ -67,6 +70,7 @@ export async function replaceAllData(input: IncomingBackupData): Promise<void> {
       db.mealTemplates,
       db.measurements,
       db.cardioSessions,
+      db.skippedMeals,
       db.settings,
     ],
     async () => {
@@ -80,6 +84,7 @@ export async function replaceAllData(input: IncomingBackupData): Promise<void> {
         db.mealTemplates.clear(),
         db.measurements.clear(),
         db.cardioSessions.clear(),
+        db.skippedMeals.clear(),
         db.settings.clear(),
       ])
 
@@ -92,6 +97,7 @@ export async function replaceAllData(input: IncomingBackupData): Promise<void> {
       await db.mealTemplates.bulkAdd([...data.mealTemplates])
       await db.measurements.bulkAdd([...data.measurements])
       await db.cardioSessions.bulkAdd([...data.cardioSessions])
+      await db.skippedMeals.bulkAdd([...data.skippedMeals])
       // 設定を持たないバックアップでも、レコードが無い状態にはしない
       await db.settings.put(
         data.settings === null

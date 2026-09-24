@@ -160,6 +160,35 @@ export const MEAL_TYPE_LABELS: Readonly<Record<MealType, string>> = {
   snack: '間食',
 }
 
+/**
+ * 1日の記録がそろっているかを判断する、朝・昼・夕の3食。
+ * 間食は食べない日が普通なので、無くても記録漏れとはみなさない。
+ */
+export type MainMealType = Exclude<MealType, 'snack'>
+
+export const MAIN_MEAL_TYPES: readonly MainMealType[] = ['breakfast', 'lunch', 'dinner']
+
+export function isMainMealType(mealType: MealType): mealType is MainMealType {
+  return (MAIN_MEAL_TYPES as readonly MealType[]).includes(mealType)
+}
+
+export type SkippedMealId = number
+
+/**
+ * 「食べなかった」と記録した食事。1日・1区分に1件。
+ *
+ * 記録が無いだけでは、食べなかったのか書き忘れたのかが分からない。
+ * 書き忘れた日を摂取の集計に混ぜると、実際より極端に少なく見えるため、
+ * 食べなかったことをはっきり残せるようにする。
+ */
+export interface SkippedMeal {
+  readonly id?: SkippedMealId
+  /** 'YYYY-MM-DD' 形式のローカル日付。 */
+  readonly date: string
+  readonly mealType: MainMealType
+  readonly recordedAt: string
+}
+
 /** 食べたもの1件。 */
 export interface MealEntry {
   readonly id?: MealEntryId
