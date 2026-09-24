@@ -108,6 +108,24 @@
 
 索引: `++id, date, [date+mealType]`
 
+### skippedMeals（食べなかった食事）
+
+| 項目 | 型 | 説明 |
+|---|---|---|
+| id | number | 自動採番 |
+| date | string | 'YYYY-MM-DD' |
+| mealType | MainMealType | breakfast / lunch / dinner（間食は持たない） |
+| recordedAt | string | ISO 8601 |
+
+索引: `++id, date, &[date+mealType]`
+
+1日・1区分に1件。記録が無いのが「食べなかった」のか「書き忘れ」なのかを区別するために持つ。
+同じ区分に食べた記録（meals）がある状態は作らない。`addMealEntry` は同じ区分の行を消してから記録し、
+`markMealSkipped` は食べた記録がある区分を拒む。万一同居していたら、集計では食べた方を採る。
+
+朝昼夕すべてが meals か skippedMeals で埋まっている日を「そろった日」とし、
+グラフの分析はそろった日だけで行う（`src/features/meals/mealDays.ts`）。
+
 ### customFoods（マイ食品）
 
 | 項目 | 型 | 説明 |
@@ -196,6 +214,7 @@
 | 2 | 種目に `target`（重量を上げる基準）を追加。既存レコードは移行時に既定値 8〜12回×3セット で埋める |
 | 3 | 種目に `muscleArchitecture` と `restSec` を追加。分類は種目名から解決し、回数レンジは**利用者が変更していない場合のみ**構造別の既定値へ置き換える |
 | 4 | 種目に `referenceUrl` を追加。既存レコードは null（＝検索にフォールバック） |
+| 12 | `skippedMeals`（食べなかった食事）を追加。既存のテーブルは変えていない |
 
 設定は項目を増やしても移行を書かず、`getSettings` が既定値で欠けを補う。
 
