@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { markMealsSkipped } from './helpers/meals'
 import { waitForPersisted } from './helpers/persistence'
 
 /** 運動と食事の切り替え、および食事側の各画面。 */
@@ -181,8 +182,9 @@ test.describe('食事の履歴とグラフ', () => {
   })
 
   test('グラフに平均と推移が出る', async ({ page }) => {
-    // Arrange
+    // Arrange: 分析は3食とも記録した日だけを使う
     await recordBanana(page)
+    await markMealsSkipped(page, ['昼食', '夕食'])
 
     // Act
     await page.goto('/meals/charts')

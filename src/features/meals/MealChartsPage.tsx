@@ -5,6 +5,7 @@ import { listAllCardioSessions } from '@/data/repositories/cardioRepository'
 import { listAllMealEntries } from '@/data/repositories/mealRepository'
 import { listMeasurements } from '@/data/repositories/measurementRepository'
 import { getSettings } from '@/data/repositories/settingsRepository'
+import { listAllSkippedMeals } from '@/data/repositories/skippedMealRepository'
 import { DEFAULT_NUTRITION_TARGET } from '@/domain/nutritionTarget'
 import { useTodayKey } from '@/hooks/useTodayKey'
 import { useWorkoutHistory } from '@/hooks/useWorkoutHistory'
@@ -17,7 +18,7 @@ import {
   type ChartPeriod,
 } from '../charts/chartPeriod'
 import { buildDailyExpenditure } from './dailyExpenditure'
-import { summarizeMealDays } from './mealDays'
+import { isCompleteDay, summarizeMealDays } from './mealDays'
 import { NutritionChartsSection } from './NutritionChartsSection'
 import styles from './MealChartsPage.module.css'
 
@@ -41,6 +42,7 @@ export function MealChartsPage() {
   const [period, setPeriod] = useState<ChartPeriod>(DEFAULT_CHART_PERIOD)
 
   const entries = useLiveQuery(() => listAllMealEntries(), [])
+  const skippedMeals = useLiveQuery(() => listAllSkippedMeals(), [])
   const settings = useLiveQuery(() => getSettings(), [])
   const measurements = useLiveQuery(() => listMeasurements(), [])
   const cardioSessions = useLiveQuery(() => listAllCardioSessions(), [])
@@ -59,13 +61,22 @@ export function MealChartsPage() {
     [workouts, setsByWorkoutId, cardioSessions, measurements, todayKey],
   )
 
-  const allDays = useMemo(() => summarizeMealDays(entries ?? []), [entries])
+  const allDays = useMemo(
+    () => summarizeMealDays(entries ?? [], skippedMeals ?? []),
+    [entries, skippedMeals],
+  )
 
-  /** グラフは古い日から右へ並べる。 */
-  const days = useMemo(
-    () => filterByPeriod(allDays, todayKey, period).reverse(),
+  const daysInPeriod = useMemo(
+    () => filterByPeriod(allDays, todayKey, period),
     [allDays, todayKey, period],
   )
+
+  /**
+   * 分析に使うのは3食とも記録した日だけ。グラフは古い日から右へ並べる。
+   * 1食でも書き忘れた日を混ぜると、摂取が実際より極端に少なく出る。
+   */
+  const days = useMemo(() => daysInPeriod.filter(isCompleteDay).reverse(), [daysInPeriod])
+  const incompleteDayCount = daysInPeriod.length - days.length
 
   /** 収支から見積もった増減と突き合わせるため、同じ期間の体重の変化を出す。 */
   const weightChange = useMemo(() => {
@@ -82,7 +93,7 @@ export function MealChartsPage() {
   const target = settings?.nutritionTarget ?? DEFAULT_NUTRITION_TARGET
   const hasAnyRecord = allDays.length > 0 || (measurements ?? []).length > 0
 
-  if (entries === undefined || measurements === undefined) {
+  if (entries === undefined || skippedMeals === undefined || measurements === undefined) {
     return (
       <>
         <PageHeader title="グラフ" />
@@ -140,10 +151,15 @@ export function MealChartsPage() {
 
         {tab === 'nutrition' ? (
           days.length === 0 ? (
-            <p className="empty-state">この期間の食事の記録がありません。</p>
+            <p className="empty-state">
+              {incompleteDayCount === 0
+                ? 'この期間の食事の記録がありません。'
+                : `この期間に3食そろった日がありません（記録が欠けている日が${incompleteDayCount}日）。食べなかった食事は「食べなかった」を選ぶと、そろった日になります。`}
+            </p>
           ) : (
             <NutritionChartsSection
               days={days}
+              incompleteDayCount={incompleteDayCount}
               expenditureByDate={expenditureByDate}
               target={target}
               weightChange={weightChange}

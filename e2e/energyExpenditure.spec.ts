@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { markMealsSkipped } from './helpers/meals'
 import { waitForPersisted } from './helpers/persistence'
 
 /** その日の消費エネルギーが、どこで見えるか。 */
@@ -72,6 +73,8 @@ test.describe('グラフに摂取と消費が並ぶ', () => {
     await page.getByRole('button', { name: 'ごはん（白米・炊いた）を選ぶ' }).click()
     await page.getByRole('button', { name: '記録する' }).click()
     await expect(page.getByRole('main')).toContainText('ごはん（白米・炊いた）')
+    // 分析は3食とも記録した日だけを使う
+    await markMealsSkipped(page, ['昼食', '夕食'])
     // 書き込みが確定する前に移ると、グラフが空のままになる
     await waitForPersisted(page, 'meals', 1)
   }

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { markMealsSkipped } from './helpers/meals'
 import { waitForPersisted } from './helpers/persistence'
 
 /** 体組成の推移と、摂取・消費の収支からの分析。 */
@@ -174,6 +175,8 @@ test.describe('エネルギー収支の分析', () => {
     await page.getByLabel('食品名で探す').fill('バナナ')
     await page.getByRole('dialog').getByRole('button', { name: 'バナナを選ぶ' }).click()
     await page.getByRole('button', { name: '記録する' }).click()
+    // 分析は3食とも記録した日だけを使う
+    await markMealsSkipped(page, ['昼食', '夕食'])
 
     // Act: 書き込みが確定してからグラフへ移る
     await waitForPersisted(page, 'meals', 1)
@@ -192,6 +195,7 @@ test.describe('エネルギー収支の分析', () => {
     await page.getByLabel('食品名で探す').fill('バナナ')
     await page.getByRole('dialog').getByRole('button', { name: 'バナナを選ぶ' }).click()
     await page.getByRole('button', { name: '記録する' }).click()
+    await markMealsSkipped(page, ['昼食', '夕食'])
     await waitForPersisted(page, 'meals', 1)
 
     // Act
@@ -208,6 +212,7 @@ test.describe('エネルギー収支の分析', () => {
     await page.getByLabel('食品名で探す').fill('バナナ')
     await page.getByRole('dialog').getByRole('button', { name: 'バナナを選ぶ' }).click()
     await page.getByRole('button', { name: '記録する' }).click()
+    await markMealsSkipped(page, ['昼食', '夕食'])
     await waitForPersisted(page, 'meals', 1)
 
     // Act

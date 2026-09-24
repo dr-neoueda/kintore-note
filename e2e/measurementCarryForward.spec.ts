@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { markMealsSkipped } from './helpers/meals'
 import { waitForPersisted } from './helpers/persistence'
 
 /**
@@ -86,6 +87,7 @@ test.describe('測っていない日の体組成', () => {
     // Arrange: 2日前に測り、今日食べた
     await recordBodyOn(page, 2, '70', '1600')
     await recordBananaToday(page)
+    await markMealsSkipped(page, ['昼食', '夕食'])
 
     // Act: 書き込みが確定してからグラフへ移る
     await waitForPersisted(page, 'meals', 1)

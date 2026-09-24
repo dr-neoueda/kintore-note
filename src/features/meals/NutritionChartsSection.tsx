@@ -25,8 +25,10 @@ import { averageNutrition, type MealDaySummary } from './mealDays'
 import styles from './NutritionChartsSection.module.css'
 
 interface NutritionChartsSectionProps {
-  /** 古い順に並んだ、期間内の食事の記録。 */
+  /** 古い順に並んだ、期間内で3食とも記録した日。 */
   readonly days: readonly MealDaySummary[]
+  /** 期間内で、記録が欠けているため除いた日数。 */
+  readonly incompleteDayCount: number
   readonly expenditureByDate: ReadonlyMap<DateKey, DailyExpenditure>
   readonly target: NutritionTarget
   /** 同じ期間の体重の変化。収支から見積もった増減と突き合わせる。 */
@@ -40,6 +42,7 @@ function formatSigned(value: number): string {
 /** 摂取エネルギーと栄養素の推移、および消費との収支。 */
 export function NutritionChartsSection({
   days,
+  incompleteDayCount,
   expenditureByDate,
   target,
   weightChange,
@@ -77,7 +80,11 @@ export function NutritionChartsSection({
     <>
       <section className={styles.card}>
         <h2 className={styles.cardTitle}>この期間の平均</h2>
-        <p className={styles.cardNote}>記録がある{days.length}日だけで平均しています。</p>
+        <p className={styles.cardNote} data-testid="analysis-days-note">
+          3食とも記録した{days.length}日だけで分析しています。
+          {incompleteDayCount > 0 &&
+            `記録が欠けている${incompleteDayCount}日は、摂取が少なく出るため除いています。`}
+        </p>
 
         <div className={styles.averages}>
           <div className={styles.average}>
