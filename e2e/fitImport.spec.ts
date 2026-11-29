@@ -1,35 +1,8 @@
-import { expect, test, type Page } from '@playwright/test'
-import { buildFitFile, buildSteadyRun, type SteadyRunOptions } from '../src/test/fit/buildFitFile'
+import { expect, test } from '@playwright/test'
+import { chooseFitFile as chooseFile, todayRun } from './helpers/fit'
 import { waitForPersisted } from './helpers/persistence'
 
-/**
- * Suunto アプリから書き出した FIT ファイルの読み込み。
- * ファイルは単体試験と同じ道具（公式 SDK の Encoder）で、Suunto と同じ形に作る。
- */
-
-/** 今日の日付になるよう、1時間前に走り始めたランを作る。 */
-function todayRun(options: Partial<SteadyRunOptions> = {}): Buffer {
-  const startTime = new Date(Date.now() - 60 * 60 * 1000)
-  startTime.setSeconds(0, 0)
-  const fixture = buildSteadyRun({
-    startTime,
-    distanceKm: 5,
-    paceSecPerKm: 330,
-    heartRate: 150,
-    kcal: 380,
-    utcOffsetSec: -startTime.getTimezoneOffset() * 60,
-    developer: { recoveryTimeSec: 36000, vo2max: 52.1, feeling: 4 },
-    ...options,
-  })
-  return Buffer.from(buildFitFile(fixture))
-}
-
-async function chooseFile(page: Page, name: string, buffer: Buffer): Promise<void> {
-  const chooserPromise = page.waitForEvent('filechooser')
-  await page.getByRole('button', { name: 'Suunto から読み込む（FIT）' }).click()
-  const chooser = await chooserPromise
-  await chooser.setFiles({ name, mimeType: 'application/octet-stream', buffer })
-}
+/** Suunto アプリから書き出した FIT ファイルの読み込み。 */
 
 test.describe('Suunto の FIT の読み込み', () => {
   test('読み込むと詳細が開き、距離・ペース・時計の kcal・Suunto の値が出る', async ({ page }) => {
