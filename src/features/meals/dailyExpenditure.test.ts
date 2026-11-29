@@ -6,6 +6,7 @@ import type {
   WorkoutId,
   WorkoutSet,
 } from '@/domain/types'
+import { buildImportedRunFixture } from '@/test/fit/importedRunFixture'
 import { buildDailyExpenditure } from './dailyExpenditure'
 
 const workout = (id: number, date: string): Workout => ({
@@ -38,6 +39,7 @@ const cardio = (date: string, distanceKm = 5): CardioSession => ({
   intensity: null,
   note: '',
   recordedAt: `${date}T18:00:00.000Z`,
+  device: null,
 })
 
 const measurement = (
@@ -138,6 +140,38 @@ describe('buildDailyExpenditure', () => {
     // Assert: 当て推量の数字は出さない
     expect(day?.cardioKcal).toBe(0)
     expect(day?.basalKcal).toBe(0)
+  })
+
+  test('時計で記録したランは、体重を測っていなくても時計の kcal を数える', () => {
+    // Arrange
+    const watchRun: CardioSession = {
+      ...cardio('2026-08-10'),
+      device: { ...buildImportedRunFixture().device, kcal: 400 },
+    }
+
+    // Act
+    const day = build({ cardioSessions: [watchRun] }).get('2026-08-10')
+
+    // Assert
+    expect(day?.cardioKcal).toBe(400)
+    expect(day?.totalKcal).toBe(400)
+  })
+
+  test('時計の kcal は体重から推定し直さない', () => {
+    // Arrange
+    const watchRun: CardioSession = {
+      ...cardio('2026-08-10'),
+      device: { ...buildImportedRunFixture().device, kcal: 400 },
+    }
+
+    // Act
+    const day = build({
+      cardioSessions: [watchRun],
+      measurements: [measurement('2026-08-10', 70)],
+    }).get('2026-08-10')
+
+    // Assert
+    expect(day?.cardioKcal).toBe(400)
   })
 
   test('体重を一度も測っていなければ0のままにする', () => {

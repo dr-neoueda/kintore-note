@@ -16,6 +16,7 @@
     "icons": "node scripts/generateIcons.mjs"
   },
   "dependencies": {
+    "@garmin/fitsdk": "21.221.0",
     "date-fns": "^4.4.0",
     "dexie": "^4.4.4",
     "dexie-react-hooks": "^4.4.0",

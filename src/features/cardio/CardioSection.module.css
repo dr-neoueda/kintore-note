@@ -76,3 +76,21 @@
 .addButton:active {
   opacity: 0.6;
 }
+
+/* 時計から読み込んだ記録の印。色を使えないため枠で示す。 */
+.badge {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  vertical-align: 2px;
+}
+
+a.item {
+  color: var(--text);
+  text-decoration: none;
+}

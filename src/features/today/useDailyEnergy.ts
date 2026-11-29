@@ -7,9 +7,9 @@ import {
 import type { DateKey } from '@/domain/date'
 import {
   calcAverageRestSec,
-  calcCardioEnergyKcal,
   calcStrengthEnergyKcal,
   estimateWorkoutDurationSec,
+  resolveCardioKcal,
 } from '@/domain/energyExpenditure'
 import type { BodyMeasurement, CardioSession, WorkoutSet } from '@/domain/types'
 
@@ -55,15 +55,11 @@ export function useDailyEnergy(date: DateKey, sets: readonly WorkoutSet[]): Dail
       ? 0
       : calcStrengthEnergyKcal(strengthDurationSec, resolvedWeight, averageRestSec)
 
-  const cardioKcal =
-    resolvedWeight === null
-      ? 0
-      : sessions.reduce(
-          (sum, session) =>
-            sum +
-            calcCardioEnergyKcal(session, resolvedWeight),
-          0,
-        )
+  // 時計で記録したランは時計の kcal を使うため、体重が分からなくても数える
+  const cardioKcal = sessions.reduce(
+    (sum, session) => sum + (resolveCardioKcal(session, resolvedWeight)?.kcal ?? 0),
+    0,
+  )
 
   return {
     weightKg: resolvedWeight,

@@ -22,6 +22,7 @@ import type {
   WorkoutSet,
   WorkoutTemplate,
 } from '@/domain/types'
+import type { RunDetail } from '@/domain/run/runTypes'
 
 export const DATABASE_NAME = 'kintore-note'
 
@@ -78,6 +79,7 @@ export class KintoreDatabase extends Dexie {
   declare cardioSessions: Table<CardioSession, number>
   declare backupTargets: Table<BackupTarget, number>
   declare skippedMeals: Table<SkippedMeal, number>
+  declare runDetails: Table<RunDetail, number>
 
   /** データベース名を差し替えられるようにしているのは、移行のテストのため。 */
   constructor(databaseName: string = DATABASE_NAME) {
@@ -215,6 +217,24 @@ export class KintoreDatabase extends Dexie {
     this.version(12).stores({
       skippedMeals: '++id, date, &[date+mealType]',
     })
+
+    // v13: 時計の FIT から読み込んだランを追加。
+    // 要約は有酸素の記録に持たせ（device）、開始時刻で同じランの二重の読み込みを見分ける。
+    // グラフとコースの点は量が多いので、一覧を軽く保つため別のテーブル（runDetails）に置く。
+    this.version(13)
+      .stores({
+        cardioSessions: '++id, date, device.startedAt',
+        runDetails: 'sessionId',
+      })
+      .upgrade(async (transaction) => {
+        // これまでの記録はすべて手で入れたもの
+        await transaction
+          .table('cardioSessions')
+          .toCollection()
+          .modify((session: { device?: unknown }) => {
+            session.device ??= null
+          })
+      })
   }
 }
 

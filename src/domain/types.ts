@@ -4,6 +4,7 @@
  */
 import type { CardioActivity, CardioIntensity } from './cardio'
 import type { Nutrition } from './nutrition'
+import type { DeviceRunSummary } from './run/runTypes'
 
 export type ExerciseId = number
 export type WorkoutId = number
@@ -256,6 +257,8 @@ export interface CardioSession {
   readonly intensity: CardioIntensity | null
   readonly note: string
   readonly recordedAt: string
+  /** 時計の FIT から読み込んだ要約。手で入れた記録では null。 */
+  readonly device: DeviceRunSummary | null
 }
 
 export type MealTemplateId = number

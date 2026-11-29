@@ -1,4 +1,5 @@
 import { describe, test, expect } from 'vitest'
+import { buildImportedRunFixture } from '@/test/fit/importedRunFixture'
 import {
   STRENGTH_METS_LIGHT,
   STRENGTH_METS_VIGOROUS,
@@ -8,6 +9,7 @@ import {
   calcCardioEnergyKcal,
   calcStrengthEnergyKcal,
   estimateWorkoutDurationSec,
+  resolveCardioKcal,
 } from './energyExpenditure'
 
 describe('calcActiveEnergyKcal', () => {
@@ -204,5 +206,44 @@ describe('自重トレーニングの消費', () => {
 
   test('時間が0なら0', () => {
     expect(calisthenics(0, 'moderate')).toBe(0)
+  })
+})
+
+describe('resolveCardioKcal', () => {
+  const manual = {
+    activity: 'running',
+    distanceKm: 10,
+    durationSec: 50 * 60,
+    intensity: null,
+    device: null,
+  } as const
+  const deviceRun = buildImportedRunFixture({ kcal: 512 }).device
+
+  test('時計の kcal があればそれを使う。体重が分からなくても出る', () => {
+    // Act
+    const result = resolveCardioKcal({ ...manual, device: deviceRun }, null)
+
+    // Assert
+    expect(result).toEqual({ kcal: 512, source: 'device' })
+  })
+
+  test('時計の記録でも kcal が入っていなければ、体重から推定する', () => {
+    // Act
+    const result = resolveCardioKcal({ ...manual, device: { ...deviceRun, kcal: null } }, 70)
+
+    // Assert
+    expect(result?.source).toBe('estimate')
+    expect(result?.kcal).toBe(calcCardioEnergyKcal(manual, 70))
+  })
+
+  test('手で入れた記録は体重から推定する', () => {
+    expect(resolveCardioKcal(manual, 70)).toEqual({
+      kcal: calcCardioEnergyKcal(manual, 70),
+      source: 'estimate',
+    })
+  })
+
+  test('手で入れた記録で体重が分からなければ null', () => {
+    expect(resolveCardioKcal(manual, null)).toBeNull()
   })
 })

@@ -260,3 +260,40 @@ describe('v11 のデータベースを現在のスキーマへ移行する', () 
     expect(skipped).toHaveLength(1)
   })
 })
+
+/** v12 当時のスキーマ。FIT の読み込みを足す直前。 */
+const V12_STORES = {
+  ...V11_STORES,
+  skippedMeals: '++id, date, &[date+mealType]',
+}
+
+describe('v12 のデータベースを現在のスキーマへ移行する', () => {
+  test('手で入れた有酸素の記録は、時計の要約が null になって残る', async () => {
+    // Arrange
+    const legacy = new Dexie(TEST_DATABASE_NAME)
+    legacy.version(12).stores(V12_STORES)
+    await legacy.open()
+    await legacy.table('cardioSessions').add({
+      date: '2026-11-01',
+      activity: 'running',
+      distanceKm: 5,
+      durationSec: 1800,
+      intensity: null,
+      note: '',
+      recordedAt: '2026-11-01T07:00:00.000Z',
+    })
+    legacy.close()
+
+    // Act
+    const db = await openUpgraded()
+    const sessions = await db.cardioSessions.toArray()
+    const details = await db.runDetails.count()
+    db.close()
+
+    // Assert
+    expect(sessions).toHaveLength(1)
+    expect(sessions[0]?.distanceKm).toBe(5)
+    expect(sessions[0]?.device).toBeNull()
+    expect(details).toBe(0)
+  })
+})

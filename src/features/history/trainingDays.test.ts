@@ -32,6 +32,7 @@ const cardio = (date: string, distanceKm = 5): CardioSession => ({
   intensity: null,
   note: '',
   recordedAt: `${date}T18:00:00.000Z`,
+  device: null,
 })
 
 const setsByWorkoutId = (entries: readonly (readonly [number, WorkoutSet[]])[]) =>

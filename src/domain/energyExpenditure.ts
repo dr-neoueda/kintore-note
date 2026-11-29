@@ -162,3 +162,26 @@ export function calcStrengthEnergyKcal(
 ): number {
   return calcActiveEnergyKcal(calcStrengthMets(averageRestSec), weightKg, durationSec)
 }
+
+export interface CardioKcal {
+  readonly kcal: number
+  /** 'device' は時計が出した値、'estimate' は METs からの推定。 */
+  readonly source: 'device' | 'estimate'
+}
+
+/**
+ * 運動1回の消費エネルギーと、その出どころ。
+ *
+ * 時計で記録したランは時計の値を使う。心拍から出しているぶん、速度だけの推定より確かで、
+ * 体重を測っていない日でも出せる。時計の値が無い記録だけ METs から推定する。
+ * どちらも出せない（手入力で、体重も分からない）ときは null。
+ */
+export function resolveCardioKcal(
+  input: CardioEnergyInput & { readonly device: { readonly kcal: number | null } | null },
+  weightKg: number | null,
+): CardioKcal | null {
+  const deviceKcal = input.device?.kcal ?? null
+  if (deviceKcal !== null) return { kcal: deviceKcal, source: 'device' }
+  if (weightKg === null || weightKg <= 0) return null
+  return { kcal: calcCardioEnergyKcal(input, weightKg), source: 'estimate' }
+}

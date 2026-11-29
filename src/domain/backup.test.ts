@@ -10,6 +10,7 @@ import {
   type BackupData,
 } from './backup'
 import { ValidationError } from './validation'
+import { buildImportedRunFixture } from '@/test/fit/importedRunFixture'
 
 const emptyData: BackupData = {
   exercises: [],
@@ -22,6 +23,7 @@ const emptyData: BackupData = {
   measurements: [],
   cardioSessions: [],
   skippedMeals: [],
+  runDetails: [],
   settings: null,
 }
 
@@ -516,5 +518,101 @@ describe('書き出したものを読み戻す', () => {
     expect(meal?.foodName).toBe('ごはん（白米・炊いた）')
     expect(meal?.grams).toBe(180)
     expect(meal?.nutrition.kcal).toBe(281)
+  })
+})
+
+describe('時計から読み込んだランのバックアップ', () => {
+  const imported = buildImportedRunFixture()
+  const baseData = {
+    exercises: [],
+    workouts: [],
+    sets: [],
+    templates: [],
+    meals: [],
+    customFoods: [],
+    mealTemplates: [],
+    measurements: [],
+    skippedMeals: [],
+    settings: null,
+  }
+  const watchSession = {
+    id: 7,
+    date: imported.date,
+    activity: imported.activity,
+    distanceKm: imported.distanceKm,
+    durationSec: imported.durationSec,
+    intensity: null,
+    note: '',
+    recordedAt: '2026-11-30T07:00:00.000Z',
+    device: imported.device,
+  }
+  const watchDetail = { sessionId: 7, ...imported.detail }
+
+  test('時計の要約と詳細が、書き出しと読み戻しで残る', () => {
+    // Arrange
+    const file = createBackupFile(
+      { ...baseData, cardioSessions: [watchSession], runDetails: [watchDetail] },
+      '2026-11-30T20:00:00.000Z',
+    )
+
+    // Act
+    const restored = parseBackup(serializeBackup(file)).data
+
+    // Assert
+    expect(restored.cardioSessions[0]?.device).toEqual(imported.device)
+    expect(restored.runDetails).toEqual([watchDetail])
+  })
+
+  test('時計の要約を持たない古い記録は null になり、詳細の無い古いバックアップも読める', () => {
+    // Arrange: v13 より前に書き出したファイルには device も runDetails も無い
+    const legacy = JSON.stringify({
+      app: 'kintore-note',
+      version: 1,
+      exportedAt: '2026-11-01T00:00:00.000Z',
+      data: {
+        ...baseData,
+        cardioSessions: [
+          { id: 1, date: '2026-11-01', activity: 'running', distanceKm: 5, durationSec: 1800, intensity: null, note: '', recordedAt: '2026-11-01T07:00:00.000Z' },
+        ],
+      },
+    })
+
+    // Act
+    const restored = parseBackup(legacy).data
+
+    // Assert
+    expect(restored.cardioSessions[0]?.device).toBeNull()
+    expect(restored.runDetails).toEqual([])
+  })
+
+  test('壊れた要約は null にし、対応する記録の無い詳細と形の合わない詳細は捨てる', () => {
+    // Arrange
+    const data = normalizeBackupData({
+      ...baseData,
+      cardioSessions: [{ ...watchSession, device: { startedAt: 123 } as unknown as typeof imported.device }],
+      runDetails: [
+        watchDetail,
+        { ...watchDetail, sessionId: 99 },
+        { sessionId: 7, splits: 'こわれた' } as unknown as typeof watchDetail,
+      ],
+    })
+
+    // Assert
+    expect(data.cardioSessions[0]?.device).toBeNull()
+    expect(data.runDetails).toEqual([watchDetail])
+  })
+
+  test('要約のありえない値（心拍 400 など）は、その項目だけ null にする', () => {
+    // Arrange
+    const data = normalizeBackupData({
+      ...baseData,
+      cardioSessions: [{ ...watchSession, device: { ...imported.device, avgHeartRate: 400, kcal: -5 } }],
+      runDetails: [],
+    })
+
+    // Assert
+    expect(data.cardioSessions[0]?.device?.avgHeartRate).toBeNull()
+    expect(data.cardioSessions[0]?.device?.kcal).toBeNull()
+    expect(data.cardioSessions[0]?.device?.vo2max).toBe(imported.device.vo2max)
   })
 })

@@ -1,0 +1,44 @@
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3) var(--space-4);
+}
+
+.title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-dim);
+  margin-bottom: var(--space-2);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-faint);
+  text-align: right;
+  padding: var(--space-1) 0;
+}
+
+.table td {
+  text-align: right;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+
+.table th:first-child,
+.table td:first-child {
+  text-align: left;
+}
+
+/* 最速の区間。色を使えないため字の太さで示す。 */
+.fastest td {
+  font-weight: 800;
+}

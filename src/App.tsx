@@ -38,6 +38,11 @@ const ExerciseDetailPage = lazy(() =>
   })),
 )
 
+// ランの詳細もペース・心拍・標高のグラフを描くため、遅延読み込みにする
+const RunDetailPage = lazy(() =>
+  import('./features/run/RunDetailPage').then((module) => ({ default: module.RunDetailPage })),
+)
+
 export function App() {
   const { isReady, error } = useBootstrap()
 
@@ -79,6 +84,14 @@ export function App() {
         <Route path="/meals/templates/:templateId" element={<MealTemplateEditorPage />} />
         <Route path="/history" element={<HistoryPage />} />
         <Route path="/history/:date" element={<WorkoutDetailPage />} />
+        <Route
+          path="/cardio/:sessionId"
+          element={
+            <Suspense fallback={<p className="empty-state">読み込み中…</p>}>
+              <RunDetailPage />
+            </Suspense>
+          }
+        />
         <Route
           path="/exercises/:exerciseId"
           element={

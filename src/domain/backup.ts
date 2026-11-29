@@ -34,6 +34,8 @@ import { isValidDateKey } from './date'
 import type { Nutrition } from './nutrition'
 import { MEAL_TYPES } from './types'
 import { ValidationError } from './validation'
+import { normalizeDeviceRunSummary, normalizeRunDetails } from './run/normalizeRun'
+import type { RunDetail } from './run/runTypes'
 
 const EQUIPMENT_TYPES: readonly EquipmentType[] = ['dumbbell', 'bodyweight', 'other']
 const ARCHITECTURES: readonly MuscleArchitecture[] = ['parallel', 'pennate']
@@ -52,6 +54,8 @@ export interface BackupData {
   readonly measurements: readonly BodyMeasurement[]
   readonly cardioSessions: readonly CardioSession[]
   readonly skippedMeals: readonly SkippedMeal[]
+  /** 時計から読み込んだランの詳細（グラフとコースの点）。 */
+  readonly runDetails: readonly RunDetail[]
   readonly settings: AppSettings | null
 }
 
@@ -61,7 +65,13 @@ export interface BackupData {
  */
 export type IncomingBackupData = Omit<
   BackupData,
-  'meals' | 'customFoods' | 'mealTemplates' | 'measurements' | 'cardioSessions' | 'skippedMeals'
+  | 'meals'
+  | 'customFoods'
+  | 'mealTemplates'
+  | 'measurements'
+  | 'cardioSessions'
+  | 'skippedMeals'
+  | 'runDetails'
 > & {
   readonly meals?: readonly MealEntry[]
   readonly customFoods?: readonly CustomFood[]
@@ -69,6 +79,7 @@ export type IncomingBackupData = Omit<
   readonly measurements?: readonly BodyMeasurement[]
   readonly cardioSessions?: readonly CardioSession[]
   readonly skippedMeals?: readonly SkippedMeal[]
+  readonly runDetails?: readonly RunDetail[]
 }
 
 export interface BackupFile {
@@ -267,6 +278,8 @@ function normalizeCardioSession(raw: CardioSession): CardioSession {
     intensity,
     note: typeof source.note === 'string' ? source.note : '',
     recordedAt: typeof source.recordedAt === 'string' ? source.recordedAt : '',
+    // v13 より前のバックアップには無い。手で入れた記録として扱う
+    device: normalizeDeviceRunSummary(source.device),
   }
 }
 
@@ -370,6 +383,11 @@ export function normalizeBackupData(data: IncomingBackupData): BackupData {
   const measurements = (data.measurements ?? []).map(normalizeMeasurement)
   // 食事の記録は後から足した項目のため、持たないバックアップがある
   const meals = (data.meals ?? []).map(normalizeMealEntry)
+  const cardioSessions = (data.cardioSessions ?? []).map(normalizeCardioSession)
+  // 詳細は記録の id に紐づく。記録の無い詳細は残しても見る手段が無い
+  const cardioSessionIds = new Set(
+    cardioSessions.flatMap((session) => (session.id === undefined ? [] : [session.id])),
+  )
 
   return {
     exercises: data.exercises.map(normalizeExercise),
@@ -380,8 +398,9 @@ export function normalizeBackupData(data: IncomingBackupData): BackupData {
     customFoods: (data.customFoods ?? []).map(normalizeCustomFood),
     mealTemplates: (data.mealTemplates ?? []).map(normalizeMealTemplate),
     measurements: [...measurements, ...migrateWorkoutWeights(workouts, measurements)],
-    cardioSessions: (data.cardioSessions ?? []).map(normalizeCardioSession),
+    cardioSessions,
     skippedMeals: normalizeSkippedMeals(data.skippedMeals ?? [], meals),
+    runDetails: normalizeRunDetails(data.runDetails ?? [], cardioSessionIds),
     settings: data.settings,
   }
 }
@@ -446,6 +465,7 @@ export function parseBackup(json: string): BackupFile {
       measurements: optionalArray<BodyMeasurement>(data.measurements),
       cardioSessions: optionalArray<CardioSession>(data.cardioSessions),
       skippedMeals: optionalArray<SkippedMeal>(data.skippedMeals),
+      runDetails: optionalArray<RunDetail>(data.runDetails),
       settings: isRecord(data.settings) ? (data.settings as unknown as AppSettings) : null,
     }),
   }

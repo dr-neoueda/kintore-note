@@ -1,9 +1,9 @@
 import { addDaysToDateKey, type DateKey } from '@/domain/date'
 import {
   calcAverageRestSec,
-  calcCardioEnergyKcal,
   calcStrengthEnergyKcal,
   estimateWorkoutDurationSec,
+  resolveCardioKcal,
 } from '@/domain/energyExpenditure'
 import type {
   BodyMeasurement,
@@ -122,10 +122,9 @@ export function buildDailyExpenditure({
       calcAverageRestSec(sets.map((set) => set.restSec)),
     )
 
+    // 時計で記録したランは時計の kcal を使い、体重を測っていない日でも数える
     const cardioKcal = (cardioByDate.get(date) ?? []).reduce(
-      (sum, session) =>
-        sum +
-        calcCardioEnergyKcal(session, weightKg),
+      (sum, session) => sum + (resolveCardioKcal(session, weightKg)?.kcal ?? 0),
       0,
     )
 

@@ -9,6 +9,8 @@ import { getSettings, updateSettings } from './settingsRepository'
 import { listAllSkippedMeals, markMealSkipped } from './skippedMealRepository'
 import { createTemplate, listTemplates } from './templateRepository'
 import { getOrCreateWorkoutByDate, listRecentWorkouts } from './workoutRepository'
+import { buildImportedRunFixture } from '@/test/fit/importedRunFixture'
+import { getCardioSession, getRunDetail, importDeviceRun } from './cardioRepository'
 
 const NOW = '2026-08-02T10:00:00.000Z'
 
@@ -254,5 +256,41 @@ describe('取り込みが失敗した場合', () => {
 
     // Assert: 取り込み前の内容が残っている
     expect(await listAllExercises()).toEqual(before)
+  })
+})
+
+describe('時計から読み込んだランの書き出しと復元', () => {
+  test('記録の id と詳細の対応が保たれる', async () => {
+    // Arrange
+    const { id } = await importDeviceRun(buildImportedRunFixture(), NOW)
+    const before = await getRunDetail(id)
+    const data = await collectBackupData()
+
+    // Act
+    await resetDatabase()
+    await replaceAllData(data)
+
+    // Assert
+    expect(data.runDetails).toHaveLength(1)
+    expect((await getCardioSession(id))?.device?.kcal).toBe(380)
+    expect(await getRunDetail(id)).toEqual(before)
+  })
+
+  test('復元すると、前の詳細は消えて置き換わる', async () => {
+    // Arrange
+    await importDeviceRun(buildImportedRunFixture(), NOW)
+
+    // Act: 詳細を持たないバックアップで戻す
+    await replaceAllData({
+      exercises: [],
+      workouts: [],
+      sets: [],
+      templates: [],
+      cardioSessions: [],
+      settings: null,
+    })
+
+    // Assert
+    expect(await collectBackupData().then((restored) => restored.runDetails)).toEqual([])
   })
 })

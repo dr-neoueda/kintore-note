@@ -147,3 +147,10 @@ export const CopyIcon = (props: IconProps) => (
     <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
   </Icon>
 )
+
+export const WatchIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <circle cx="12" cy="12" r="6" />
+    <path d="M9 2h6M9 22h6M9 2 8 6M15 2l1 4M9 22l-1-4M15 22l1-4M12 9v3l2 1" />
+  </Icon>
+)
