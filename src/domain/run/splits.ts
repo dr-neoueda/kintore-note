@@ -1,3 +1,4 @@
+import { roundTo } from '../number'
 import type { RunSplit } from './runTypes'
 import { timerAtDistance } from './runInterpolation'
 import type { RunPoint } from './runTimeline'
@@ -6,10 +7,6 @@ const METERS_PER_KM = 1000
 
 /** これより短い端数は区間にしない（m）。止まる直前の数歩で 1 区間増えるのを防ぐ。 */
 const MIN_PARTIAL_SPLIT_M = 10
-
-function roundToTenth(value: number): number {
-  return Math.round(value * 10) / 10
-}
 
 /** 区間（タイマー秒 from < t ≤ to）の平均心拍。心拍が無ければ null。 */
 function averageHeartRate(points: readonly RunPoint[], fromSec: number, toSec: number): number | null {
@@ -54,7 +51,7 @@ export function buildKmSplits(points: readonly RunPoint[]): RunSplit[] {
     const toSec = timerAtDistance(points, toM)
     splits.push({
       distanceM: Math.round(toM - fromM),
-      timerSec: roundToTenth(toSec - fromSec),
+      timerSec: roundTo(toSec - fromSec, 1),
       avgHeartRate: averageHeartRate(points, fromSec, toSec),
     })
   }

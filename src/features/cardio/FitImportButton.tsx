@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { WatchIcon } from '@/components/icons'
 import type { ImportDeviceRunResult } from '@/data/repositories/cardioRepository'
+import { ValidationError } from '@/domain/validation'
 import { describeFitImportError, importFitFile } from './importFitFile'
 import styles from './FitImportButton.module.css'
 
@@ -26,6 +27,10 @@ export function FitImportButton({ onImported }: FitImportButtonProps) {
     try {
       onImported(await importFitFile(file, new Date().toISOString()))
     } catch (cause) {
+      // ファイルの中身の問題（ValidationError）は画面の文言で足りる。それ以外は原因を残す
+      if (!(cause instanceof ValidationError)) {
+        console.error('FIT の読み込みに失敗しました', cause)
+      }
       setErrorMessage(describeFitImportError(cause))
     } finally {
       setIsImporting(false)

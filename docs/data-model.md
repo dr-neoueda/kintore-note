@@ -159,14 +159,50 @@
 | 項目 | 型 | 説明 |
 |---|---|---|
 | id | number | 自動採番 |
-| date | string | 'YYYY-MM-DD' |
-| activity | CardioActivity | running / walking / cycling |
-| distanceKm | number | 距離 |
-| durationSec | number | 所要時間 |
+| date | string | 'YYYY-MM-DD'。時計の記録は走り始めた場所の現地の日付 |
+| activity | CardioActivity | running / walking / cycling / calisthenics |
+| distanceKm | number | 距離（自重トレは 0） |
+| durationSec | number | 所要時間。時計の記録は止めていた時間を除いたタイマー時間 |
+| intensity | CardioIntensity \| null | 自重トレの強度。距離のある運動では null |
 | note | string | メモ |
 | recordedAt | string | ISO 8601 |
+| device | DeviceRunSummary \| null | 時計の FIT から読み込んだ要約。手で入れた記録は null |
 
-索引: `++id, date`
+索引: `++id, date, device.startedAt`（開始時刻で同じランの二重の読み込みを見分ける）
+
+`DeviceRunSummary`（`src/domain/run/runTypes.ts`）:
+
+| 項目 | 型 | 説明 |
+|---|---|---|
+| startedAt | string | 開始時刻（UTC の ISO 8601） |
+| elapsedSec | number | 止めていた時間も含めた経過時間 |
+| deviceName | string \| null | 機種名（例: Suunto Run） |
+| kcal | number \| null | 時計の消費エネルギー。収支ではこちらを優先する |
+| avgHeartRate / maxHeartRate | number \| null | 平均・最高心拍 |
+| ascentM | number \| null | 獲得標高 |
+| trainingEffect | number \| null | Suunto のトレーニング効果（PTE、1〜5） |
+| recoveryTimeSec | number \| null | 回復時間 |
+| vo2max | number \| null | 推定 VO2max |
+| feeling | number \| null | 気分（1 最悪〜5 最高） |
+| hrZoneSec | number[] \| null | 心拍ゾーン1〜5の時間（秒） |
+| metersPerBeat | number \| null | 1拍あたりの距離（取り込み時に計算） |
+| bestEfforts | { '1k', '5k', '10k': number \| null } | そのランの中の最速区間（秒。取り込み時に1秒の分解能で計算） |
+
+### runDetails（時計のランの詳細）
+
+| 項目 | 型 | 説明 |
+|---|---|---|
+| sessionId | number | 対応する cardioSessions の id（主キー） |
+| splits | RunSplit[] | 1 km ごとの区間 `{ distanceM, timerSec, avgHeartRate }`。最後は端数 |
+| laps | RunLap[] | 時計のラップ `{ distanceM, timerSec, avgHeartRate, trigger }` |
+| samples | RunSample[] | 5秒ごとに間引いた点 `{ timerSec, distanceM, speedMps, heartRate, altitudeM }`。速度は直近30秒の平均 |
+| route | RoutePoint[] | 5秒ごとの位置 `{ latDeg, lonDeg }`（小数5桁） |
+
+索引: `sessionId`
+
+点の量が多いので記録とは別のテーブルに置き、一覧の読み込みを軽く保つ。
+記録を消すと同じトランザクションで詳細も消える。1秒ごとの生データと元の FIT は保存しない
+（1回あたり 50〜100 KB に収める。元のファイルは Suunto アプリからいつでも書き出せる）。
 
 ### mealTemplates（献立）
 
@@ -215,6 +251,7 @@
 | 3 | 種目に `muscleArchitecture` と `restSec` を追加。分類は種目名から解決し、回数レンジは**利用者が変更していない場合のみ**構造別の既定値へ置き換える |
 | 4 | 種目に `referenceUrl` を追加。既存レコードは null（＝検索にフォールバック） |
 | 12 | `skippedMeals`（食べなかった食事）を追加。既存のテーブルは変えていない |
+| 13 | `cardioSessions` に `device`（時計の要約）と `device.startedAt` の索引、`runDetails`（時計のランの詳細）を追加。既存の記録は `device: null` |
 
 設定は項目を増やしても移行を書かず、`getSettings` が既定値で欠けを補う。
 
@@ -231,6 +268,8 @@ src/hooks/        画面をまたいで使うデータ購読・状態
 ```
 
 依存の向きは `features → data → domain` の一方向。`domain` は何にも依存しない。
+例外は `src/domain/fit/decodeFit.ts` だけで、FIT を読むために公式 SDK（`@garmin/fitsdk`）を使う
+（バイト列を読むだけの純粋な処理）。SDK は大きいので、画面からは読み込むときだけ動的に import する。
 
 ## バックアップ形式
 
@@ -244,6 +283,10 @@ src/hooks/        画面をまたいで使うデータ購読・状態
   "data": { "exercises": [], "workouts": [], "sets": [], "templates": [], "settings": {} }
 }
 ```
+
+`runDetails`（時計のランの詳細）も書き出す。v13 より前のファイルには `device` も `runDetails` も無く、
+読み込むと手で入れた記録（`device: null`）・詳細なしとして扱う。
+詳細は対応する記録の id が無ければ捨て、要約と点は FIT の読み込みと同じ範囲で検査する。
 
 読み込み時は `parseBackup` で全項目を検証してから取り込む。
 ID の整合性が壊れないよう、部分取り込みはせず**全消去してから入れ直す**。

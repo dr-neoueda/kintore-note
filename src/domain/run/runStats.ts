@@ -1,4 +1,5 @@
 import { formatShortDateLabel, getWeekRange, isWithinRange, type DateKey } from '../date'
+import { roundTo } from '../number'
 import type { CardioSession } from '../types'
 import { BEST_EFFORT_DISTANCE_M, BEST_EFFORT_KEYS, type BestEffortKey } from './runTypes'
 
@@ -60,15 +61,11 @@ function runsOnly(sessions: readonly CardioSession[]): IdentifiedRun[] {
   )
 }
 
-function roundToTenth(value: number): number {
-  return Math.round(value * 10) / 10
-}
-
 function summarize(key: string, label: string, runs: readonly IdentifiedRun[]): DistanceBucket {
   return {
     key,
     label,
-    km: roundToTenth(runs.reduce((sum, run) => sum + run.distanceKm, 0)),
+    km: roundTo(runs.reduce((sum, run) => sum + run.distanceKm, 0), 1),
     runDays: new Set(runs.map((run) => run.date)).size,
   }
 }
@@ -175,13 +172,17 @@ export function buildFitnessTrend(sessions: readonly CardioSession[]): FitnessPo
 
 /**
  * 1週（1か月）あたりの走った日数の平均（小数1桁）。
+ *
  * 最初に走った週より前の空の週は数えない。走り始めたばかりだと、
  * まだ走っていなかった週まで平均に入って実際より少なく出るため。
+ * まだ途中の今週（最後の区切り）も数えない。月曜の朝に 0 日の週が混ざって下がらないように。
+ * 今週から走り始めたときだけは、今週の日数をそのまま出す。
  * 走り始めた後に休んだ週は 0 日として数える。
  */
 export function averageRunDays(buckets: readonly DistanceBucket[]): number {
   const firstRunIndex = buckets.findIndex((bucket) => bucket.runDays > 0)
   if (firstRunIndex === -1) return 0
-  const counted = buckets.slice(firstRunIndex)
-  return roundToTenth(counted.reduce((sum, bucket) => sum + bucket.runDays, 0) / counted.length)
+  const completed = buckets.slice(firstRunIndex, -1)
+  const counted = completed.length > 0 ? completed : buckets.slice(-1)
+  return roundTo(counted.reduce((sum, bucket) => sum + bucket.runDays, 0) / counted.length, 1)
 }

@@ -1,5 +1,5 @@
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { formatShortDateLabel } from '@/domain/date'
+import { formatDateLabelWithYear, formatShortDateLabel } from '@/domain/date'
 import { buildFitnessTrend, type FitnessPoint } from '@/domain/run/runStats'
 import type { CardioSession } from '@/domain/types'
 import { useChartTheme } from '../useChartTheme'
@@ -67,6 +67,11 @@ export function FitnessTrendCard({ sessions }: FitnessTrendCardProps) {
                     contentStyle={theme.tooltipStyle}
                     labelStyle={theme.tooltipLabelStyle}
                     formatter={(value) => [spec.format(Number(value)), spec.title]}
+                    // 軸は「11/28」と短くし、吹き出しでは年まで出す（1年以上たつと月日だけでは紛れる）
+                    labelFormatter={(label, payload) => {
+                      const date = (payload?.[0]?.payload as FitnessPoint | undefined)?.date
+                      return date === undefined ? String(label) : formatDateLabelWithYear(date)
+                    }}
                   />
                   <Line
                     type="monotone"

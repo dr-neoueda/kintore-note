@@ -7,6 +7,7 @@ import {
   FEELING_RANGE,
   HEART_RATE_RANGE,
   KCAL_RANGE,
+  MAX_LAPS,
   RECOVERY_RANGE,
   SPEED_RANGE,
   TRAINING_EFFECT_RANGE,
@@ -22,6 +23,12 @@ const MAX_UTC_OFFSET_SEC = 14 * 3600
 const SECONDS_PER_MINUTE = 60
 
 const HEART_RATE_ZONE_COUNT = 5
+
+/**
+ * 1秒ごとの記録の点の上限。24時間を 2 Hz で記録しても収まる。
+ * 細工したファイルで点を増やし、後の計算で画面を固まらせないため。
+ */
+export const MAX_FIT_RECORDS = 200_000
 
 /** Suunto が開発者フィールドに使う名前。 */
 const SUUNTO_FIELD = {
@@ -163,9 +170,19 @@ function requireSingleSession(messages: FitMessages): SessionMesg {
   return session
 }
 
+function requireReasonableSize(messages: FitMessages): void {
+  if ((messages.recordMesgs ?? []).length > MAX_FIT_RECORDS) {
+    throw new ValidationError('記録の点が多すぎます（24 時間を超える記録は読み込めません）')
+  }
+  if ((messages.lapMesgs ?? []).length > MAX_LAPS) {
+    throw new ValidationError('ラップが多すぎます。ファイルが壊れている可能性があります')
+  }
+}
+
 /** 公式 SDK で読んだメッセージから、アプリで使う値だけを検査して取り出す。 */
 export function readFitActivity(messages: FitMessages): FitActivity {
   const session = requireSingleSession(messages)
+  requireReasonableSize(messages)
   const records = (messages.recordMesgs ?? [])
     .map(readRecord)
     .filter((record): record is FitRecordPoint => record !== null)

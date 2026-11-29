@@ -4,6 +4,7 @@
  * 外から来たファイルなので、型も範囲も信用しない。
  * ありえない値は null にして、画面や計算に混ぜない。
  */
+import { MAX_TEXT_LENGTH } from './fitRanges'
 
 /** 有限の数で、範囲内のときだけ返す。 */
 export function numberInRange(value: unknown, min: number, max: number): number | null {
@@ -12,11 +13,11 @@ export function numberInRange(value: unknown, min: number, max: number): number 
   return value
 }
 
-/** 空でない文字列のときだけ返す。 */
-export function nonEmptyString(value: unknown): string | null {
+/** 空でない文字列のときだけ返す。長すぎる文字列は上限で切る（画面とバックアップを膨らませないため）。 */
+export function nonEmptyString(value: unknown, maxLength: number = MAX_TEXT_LENGTH): string | null {
   if (typeof value !== 'string') return null
   const trimmed = value.trim()
-  return trimmed === '' ? null : trimmed
+  return trimmed === '' ? null : trimmed.slice(0, maxLength)
 }
 
 /** 正しい日時のときだけミリ秒を返す。 */

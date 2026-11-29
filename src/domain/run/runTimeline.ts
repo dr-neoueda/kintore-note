@@ -21,13 +21,14 @@ const MILLISECONDS_PER_SECOND = 1000
 
 /**
  * タイマーの開始・停止を区間にまとめる。
- * 記録が無ければ、最初の点から最後まで走っていたとみなす。
+ * 開始の記録が無ければ、最初の点から最後まで走っていたとみなす。
  */
 function toRunningIntervals(
   events: readonly FitTimerEvent[],
   firstRecordMs: number,
 ): RunningInterval[] {
-  if (events.length === 0) return [{ startMs: firstRecordMs, endMs: Infinity }]
+  // 開始の記録が無い（停止だけ・何も無い）ファイルは、区間を作れないので全体を走っていたとみなす
+  if (!events.some((event) => event.isRunning)) return [{ startMs: firstRecordMs, endMs: Infinity }]
 
   const intervals: RunningInterval[] = []
   let openedAt: number | null = null

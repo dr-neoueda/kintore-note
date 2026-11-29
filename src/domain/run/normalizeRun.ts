@@ -8,6 +8,8 @@ import {
   RECOVERY_RANGE,
   SPEED_RANGE,
   ALTITUDE_RANGE,
+  MAX_LAPS,
+  MAX_RUN_DISTANCE_M,
   TRAINING_EFFECT_RANGE,
   VO2MAX_RANGE,
 } from '../fit/fitRanges'
@@ -23,6 +25,7 @@ import {
   type RunSample,
   type RunSplit,
 } from './runTypes'
+import { SAMPLE_INTERVAL_SEC } from './samples'
 
 /**
  * バックアップから読んだ、時計のランの値を検査する。
@@ -31,7 +34,14 @@ import {
 
 type UnknownRecord = Readonly<Record<string, unknown>>
 
-const MAX_DISTANCE_M = 1_000_000
+const MAX_DISTANCE_M = MAX_RUN_DISTANCE_M
+
+/**
+ * 詳細の配列の長さの上限。取り込みで作れる長さ（24 時間・500 km）を超えるものは
+ * 手で直したか壊れたファイルなので、詳細ごと捨てる。巨大な配列で画面が落ちるのを防ぐ。
+ */
+const MAX_SAMPLES = Math.ceil(MAX_RUN_SEC / SAMPLE_INTERVAL_SEC) + 2
+const MAX_SPLITS = Math.ceil(MAX_RUN_DISTANCE_M / 1000) + 1
 
 function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -117,18 +127,22 @@ function normalizeRoutePoint(raw: unknown): RoutePoint | null {
   return latDeg === null || lonDeg === null ? null : { latDeg, lonDeg }
 }
 
-/** 配列の各要素を検査し、形の合わない要素だけを外す。配列でなければ null。 */
-function normalizeList<T>(raw: unknown, normalize: (item: unknown) => T | null): T[] | null {
-  if (!Array.isArray(raw)) return null
+/** 配列の各要素を検査し、形の合わない要素だけを外す。配列でない・長すぎるなら null。 */
+function normalizeList<T>(
+  raw: unknown,
+  normalize: (item: unknown) => T | null,
+  maxLength: number,
+): T[] | null {
+  if (!Array.isArray(raw) || raw.length > maxLength) return null
   return raw.map(normalize).filter((item): item is T => item !== null)
 }
 
 function normalizeRunDetail(raw: unknown): RunDetail | null {
   if (!isRecord(raw) || typeof raw.sessionId !== 'number') return null
-  const splits = normalizeList(raw.splits, normalizeSplit)
-  const laps = normalizeList(raw.laps, normalizeLap)
-  const samples = normalizeList(raw.samples, normalizeSample)
-  const route = normalizeList(raw.route, normalizeRoutePoint)
+  const splits = normalizeList(raw.splits, normalizeSplit, MAX_SPLITS)
+  const laps = normalizeList(raw.laps, normalizeLap, MAX_LAPS)
+  const samples = normalizeList(raw.samples, normalizeSample, MAX_SAMPLES)
+  const route = normalizeList(raw.route, normalizeRoutePoint, MAX_SAMPLES)
   if (splits === null || laps === null || samples === null || route === null) return null
   return { sessionId: raw.sessionId, splits, laps, samples, route }
 }

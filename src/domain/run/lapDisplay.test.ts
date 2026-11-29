@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { RunLap } from './runTypes'
-import { hasCustomLaps } from './lapDisplay'
+import { findFastestRowIndex, hasCustomLaps } from './lapDisplay'
 
 function lap(trigger: string | null, distanceM = 1000): RunLap {
   return { distanceM, timerSec: 330, avgHeartRate: 150, trigger }
@@ -37,5 +37,35 @@ describe('hasCustomLaps', () => {
 
   test('ラップが無ければ出さない', () => {
     expect(hasCustomLaps([])).toBe(false)
+  })
+})
+
+describe('findFastestRowIndex', () => {
+  test('1 km あたりで最も速い区間', () => {
+    const rows = [{ distanceM: 1000, timerSec: 340 }, { distanceM: 1000, timerSec: 320 }, { distanceM: 1000, timerSec: 330 }]
+    expect(findFastestRowIndex(rows)).toBe(1)
+  })
+
+  test('最後の短い端数（12 m を 2 秒など）は最速にしない', () => {
+    const rows = [{ distanceM: 1000, timerSec: 340 }, { distanceM: 1000, timerSec: 320 }, { distanceM: 12, timerSec: 2 }]
+    expect(findFastestRowIndex(rows)).toBe(1)
+  })
+
+  test('インターバルのラップでは、短い回復のラップに引っぱられない', () => {
+    // Arrange: 400 m を速く、200 m の回復はゆっくり。最後は 120 m の端数
+    const rows = [
+      { distanceM: 400, timerSec: 90 },
+      { distanceM: 200, timerSec: 80 },
+      { distanceM: 400, timerSec: 85 },
+      { distanceM: 120, timerSec: 20 },
+    ]
+
+    // Act & Assert
+    expect(findFastestRowIndex(rows)).toBe(2)
+  })
+
+  test('区間が1つだけならそれ。無ければ null', () => {
+    expect(findFastestRowIndex([{ distanceM: 800, timerSec: 300 }])).toBe(0)
+    expect(findFastestRowIndex([])).toBeNull()
   })
 })

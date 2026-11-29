@@ -20,9 +20,17 @@ export interface RouteBox {
 
 const DEGREES_TO_RADIANS = Math.PI / 180
 
+/**
+ * 最小と最大。Math.min(...values) は点が十数万を超えると引数の上限で落ちるため、ループで求める。
+ */
 function extent(values: readonly number[]): { readonly min: number; readonly span: number } {
-  const min = Math.min(...values)
-  return { min, span: Math.max(...values) - min }
+  let min = Infinity
+  let max = -Infinity
+  for (const value of values) {
+    if (value < min) min = value
+    if (value > max) max = value
+  }
+  return { min, span: max - min }
 }
 
 /** 枠に収めた点。点が2つ未満なら線にならないので null。 */

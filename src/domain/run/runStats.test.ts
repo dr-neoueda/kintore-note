@@ -188,20 +188,24 @@ describe('averageRunDays', () => {
     return { key: '', label: '', km: runDays * 5, runDays }
   }
 
-  test('走り始めた週より前の空の週は数えない（始めたばかりで少なく出ないように）', () => {
-    // Arrange: 12週のうち、走り始めたのは最後の3週
+  test('走り始めた週より前の空の週と、まだ途中の今週は数えない', () => {
+    // Arrange: 12週のうち走り始めたのは最後の3週（最後は今週）
     const buckets = [...Array.from({ length: 9 }, () => bucket(0)), bucket(2), bucket(3), bucket(1)]
 
-    // Act & Assert: (2 + 3 + 1) / 3
-    expect(averageRunDays(buckets)).toBe(2)
+    // Act & Assert: (2 + 3) / 2
+    expect(averageRunDays(buckets)).toBe(2.5)
   })
 
   test('走り始めた後の休んだ週は数える', () => {
     // Arrange
     const buckets = [bucket(0), bucket(3), bucket(0), bucket(2)]
 
-    // Act & Assert: (3 + 0 + 2) / 3
-    expect(averageRunDays(buckets)).toBeCloseTo(1.7, 5)
+    // Act & Assert: (3 + 0) / 2
+    expect(averageRunDays(buckets)).toBe(1.5)
+  })
+
+  test('今週から走り始めたなら、今週の日数', () => {
+    expect(averageRunDays([bucket(0), bucket(0), bucket(2)])).toBe(2)
   })
 
   test('一度も走っていなければ 0', () => {

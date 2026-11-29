@@ -161,3 +161,54 @@ describe('buildImportedRun: 読み込めない記録', () => {
     expect(() => buildImportedRun(fit)).toThrow(/時間が記録されていません/)
   })
 })
+
+describe('buildImportedRun: 壊れた・細工されたファイル（重い計算の前に断る）', () => {
+  function steadyFit() {
+    return decodeFitActivity(
+      buildFitFile(buildSteadyRun({ startTime: START, distanceKm: 1, paceSecPerKm: 300 })),
+    )
+  }
+
+  test('距離が 500 km を超える記録', () => {
+    // Arrange
+    const fit = { ...steadyFit(), totalDistanceM: 600_000 }
+
+    // Act & Assert
+    expect(() => buildImportedRun(fit)).toThrow(/500 km/)
+  })
+
+  test('時間が 24 時間を超える記録', () => {
+    // Arrange
+    const fit = { ...steadyFit(), totalTimerSec: 25 * 3600 }
+
+    // Act & Assert
+    expect(() => buildImportedRun(fit)).toThrow(/24 時間/)
+  })
+
+  test('記録の時刻が 24 時間を超えて離れている（要約は短いのに、点が何日分にも広がる）', () => {
+    // Arrange: タイマーの記録を外し、最後の点だけ 3 日後に置く（全部の点が「走っている間」に入る）。
+    // 何十年も離すと、修正前のコードでは間引きの点が億を超えて試験そのものが固まるため 3 日にする
+    const fit = steadyFit()
+    const last = fit.records[fit.records.length - 1]
+    const far = { ...last, timeMs: START.getTime() + 3 * 24 * 3600 * 1000, distanceM: 1000 }
+    const tampered = {
+      ...fit,
+      timerEvents: [],
+      records: [...fit.records.slice(0, -1), far] as typeof fit.records,
+    }
+
+    // Act & Assert
+    expect(() => buildImportedRun(tampered)).toThrow(/壊れて/)
+  })
+
+  test('点の距離だけがありえない大きさ', () => {
+    // Arrange
+    const fit = steadyFit()
+    const last = fit.records[fit.records.length - 1]
+    const far = { ...last, distanceM: 40_000_000 }
+    const tampered = { ...fit, records: [...fit.records.slice(0, -1), far] as typeof fit.records }
+
+    // Act & Assert
+    expect(() => buildImportedRun(tampered)).toThrow(/壊れて/)
+  })
+})

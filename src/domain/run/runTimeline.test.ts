@@ -57,6 +57,18 @@ describe('buildRunPoints', () => {
     expect(points.map((point) => point.timerSec)).toEqual([0, 1, 2])
   })
 
+  test('停止の記録しか無ければ（開始が欠けている）、最初の点から走っていたとみなす', () => {
+    // Arrange
+    const records = [record(0, 0), record(1, 3), record(2, 6)]
+    const timerEvents = [{ timeMs: T0 + 2000, isRunning: false }]
+
+    // Act
+    const points = buildRunPoints({ records, timerEvents })
+
+    // Assert
+    expect(points.map((point) => point.timerSec)).toEqual([0, 1, 2])
+  })
+
   test('開始より前と終了より後の点は外す', () => {
     // Arrange
     const records = [record(0, 0), record(5, 0), record(6, 3), record(7, 6), record(9, 6)]

@@ -39,6 +39,10 @@ describe('formatPace', () => {
   test('未算出は — で出す', () => {
     expect(formatPace(null)).toBe('—')
   })
+
+  test('端数のある秒は丸めてから分と秒に分ける（5\'60" にしない）', () => {
+    expect(formatPace(359.6)).toBe('6\'00"')
+  })
 })
 
 describe('metsForSpeed', () => {

@@ -1,7 +1,7 @@
 import type { FitMessages } from '@garmin/fitsdk'
 import { describe, expect, test } from 'vitest'
 import { ValidationError } from '../validation'
-import { readFitActivity } from './readFitActivity'
+import { MAX_FIT_RECORDS, readFitActivity } from './readFitActivity'
 
 /**
  * SDK が読んだ後の形を直接組んで、壊れた・欠けた値の扱いを確かめる。
@@ -146,5 +146,30 @@ describe('readFitActivity: タイマーと時差', () => {
     expect(onlyLat?.latDeg).toBeNull()
     expect(both?.latDeg).toBeCloseTo(45, 10)
     expect(both?.lonDeg).toBeCloseTo(45, 10)
+  })
+})
+
+describe('readFitActivity: 大きすぎる・長すぎる値', () => {
+  test('記録の点が上限を超えるファイルは断る', () => {
+    // Arrange
+    const records = Array.from({ length: MAX_FIT_RECORDS + 1 }, (_, index) => ({ timestamp: at(index) }))
+
+    // Act & Assert
+    expect(() => readFitActivity(messages({ recordMesgs: records }))).toThrow(/点が多すぎます/)
+  })
+
+  test('機種名とラップのきっかけは 100 字で切る', () => {
+    // Arrange
+    const input = messages({
+      fileIdMesgs: [{ type: 'activity', productName: 'あ'.repeat(500) }],
+      lapMesgs: [{ startTime: START, totalTimerTime: 300, totalDistance: 1000, lapTrigger: 'x'.repeat(500) }],
+    })
+
+    // Act
+    const activity = readFitActivity(input)
+
+    // Assert
+    expect(activity.deviceName).toHaveLength(100)
+    expect(activity.laps[0]?.trigger).toHaveLength(100)
   })
 })

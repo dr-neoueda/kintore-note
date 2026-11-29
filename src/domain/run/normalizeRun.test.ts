@@ -91,3 +91,18 @@ describe('normalizeRunDetails', () => {
     expect(normalizeRunDetails([null, 'detail', 7], new Set([3]))).toEqual([])
   })
 })
+
+describe('normalizeRunDetails: 大きすぎる詳細', () => {
+  test('点の数が 24 時間ぶん（5秒ごと）を超える詳細は捨てる', () => {
+    // Arrange
+    const sample = { timerSec: 0, distanceM: 0, speedMps: null, heartRate: null, altitudeM: null }
+    const huge = { sessionId: 3, ...imported.detail, samples: Array.from({ length: 20_000 }, () => sample) }
+
+    // Act & Assert
+    expect(normalizeRunDetails([huge], new Set([3]))).toEqual([])
+  })
+
+  test('機種名は 100 字で切る', () => {
+    expect(normalizeDeviceRunSummary({ ...imported.device, deviceName: 'あ'.repeat(300) })?.deviceName).toHaveLength(100)
+  })
+})

@@ -1,3 +1,4 @@
+import { roundTo } from '../number'
 import type { RoutePoint, RunSample } from './runTypes'
 import { distanceAtTimer } from './runInterpolation'
 import type { RunPoint } from './runTimeline'
@@ -10,11 +11,6 @@ const SPEED_WINDOW_SEC = 30
 
 /** 緯度経度の桁数。小数5桁で約 1 m。 */
 const ROUTE_DECIMALS = 5
-
-function roundTo(value: number, digits: number): number {
-  const factor = 10 ** digits
-  return Math.round(value * factor) / factor
-}
 
 /** 0, 5, 10, … と最後のタイマー秒。 */
 function sampleTimes(lastSec: number): number[] {

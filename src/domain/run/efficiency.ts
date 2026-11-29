@@ -1,3 +1,4 @@
+import { roundTo } from '../number'
 import type { RunPoint } from './runTimeline'
 
 /**
@@ -14,6 +15,9 @@ const MIN_MOVING_SPEED_MPS = 1.5
 const MIN_COUNTED_POINTS = 60
 
 const SECONDS_PER_MINUTE = 60
+
+/** 1拍あたりの距離の桁数。推移の小さな伸び（0.01 m/拍）を見分けられる細かさ。 */
+const METERS_PER_BEAT_DECIMALS = 3
 
 /**
  * 1拍あたりに進んだ距離（m/拍）= 平均速度（m/分）÷ 平均心拍（拍/分）。
@@ -37,5 +41,5 @@ export function calcMetersPerBeat(points: readonly RunPoint[]): number | null {
 
   if (count < MIN_COUNTED_POINTS || heartRateTotal <= 0) return null
   const metersPerMinute = (speedTotal / count) * SECONDS_PER_MINUTE
-  return Math.round((metersPerMinute / (heartRateTotal / count)) * 1000) / 1000
+  return roundTo(metersPerMinute / (heartRateTotal / count), METERS_PER_BEAT_DECIMALS)
 }

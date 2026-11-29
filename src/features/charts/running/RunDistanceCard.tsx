@@ -73,7 +73,9 @@ export function RunDistanceCard({ sessions, todayKey }: RunDistanceCardProps) {
           <div className={styles.metricValue} data-testid="run-days-average">
             {averageRunDays(buckets)} 日
           </div>
-          <div className={styles.metricLabel}>1{unitLabel}あたりの走った日</div>
+          <div className={styles.metricLabel}>
+            1{unitLabel}あたりの走った日（今{unitLabel}を除く）
+          </div>
         </div>
       </div>
 

@@ -90,3 +90,13 @@ describe('projectRoute', () => {
     expect(points.every((point) => Number.isFinite(point.x) && Number.isFinite(point.y))).toBe(true)
   })
 })
+
+describe('projectRoute: 大きな入力', () => {
+  test('30万点でも落ちない（引数の展開で上限を超えない）', () => {
+    // Arrange
+    const route = Array.from({ length: 300_000 }, (_, index) => ({ latDeg: 35 + index * 1e-7, lonDeg: 139 }))
+
+    // Act & Assert
+    expect(projectRoute(route, BOX)).toHaveLength(300_000)
+  })
+})

@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { formatPace } from '@/domain/cardio'
 import { buildPaceAxis, buildRunChartPoints, type PaceAxis, type RunChartPoint } from '@/domain/run/chartPoints'
@@ -56,9 +57,10 @@ function hasValues(points: readonly RunChartPoint[], key: ValueKey): boolean {
 /** 距離を横軸にした、ペース・心拍・標高の推移。 */
 export function RunTrendCharts({ samples }: RunTrendChartsProps) {
   const theme = useChartTheme()
-  const points = buildRunChartPoints(samples)
-  const paceAxis = buildPaceAxis(points)
-  const specs = CHARTS.filter((spec) => hasValues(points, spec.key))
+  // 記録の購読が更新されるたびに作り直さないよう、点が変わったときだけ計算する
+  const points = useMemo(() => buildRunChartPoints(samples), [samples])
+  const paceAxis = useMemo(() => buildPaceAxis(points), [points])
+  const specs = useMemo(() => CHARTS.filter((spec) => hasValues(points, spec.key)), [points])
   if (specs.length === 0) return null
 
   return (
@@ -70,7 +72,7 @@ export function RunTrendCharts({ samples }: RunTrendChartsProps) {
           <h2 className={styles.title}>{spec.title}</h2>
           <div className={styles.chart}>
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={[...points]} margin={CHART_MARGIN}>
+              <LineChart data={points} margin={CHART_MARGIN}>
                 <CartesianGrid stroke={theme.palette.grid} strokeDasharray="3 3" vertical={false} />
                 <XAxis
                   dataKey="km"

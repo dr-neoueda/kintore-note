@@ -118,8 +118,10 @@ export function calcPaceSecPerKm(distanceKm: number, durationSec: number): numbe
 export function formatPace(secPerKm: number | null): string {
   if (secPerKm === null) return '—'
 
-  const minutes = Math.floor(secPerKm / 60)
-  const seconds = Math.round(secPerKm % 60)
+  // 先に秒へ丸める。分と秒に分けてから丸めると 359.6 秒が 5'60" になる
+  const totalSec = Math.round(secPerKm)
+  const minutes = Math.floor(totalSec / 60)
+  const seconds = totalSec % 60
   return `${minutes}'${String(seconds).padStart(2, '0')}"`
 }
 

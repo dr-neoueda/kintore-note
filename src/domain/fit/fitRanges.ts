@@ -15,3 +15,9 @@ export const FEELING_RANGE = [1, 5] as const
 export const METERS_PER_BEAT_RANGE = [0.1, 5] as const
 /** 記録の長さとして受け付ける上限（秒）。24時間を超える1回の運動は扱わない。 */
 export const MAX_RUN_SEC = 24 * 3600
+/** 1回の距離の上限（m）。手入力の上限（500 km）と同じ。 */
+export const MAX_RUN_DISTANCE_M = 500_000
+/** 1回の記録のラップの上限。24時間・500 km を 400 m の自動ラップで区切っても収まる。 */
+export const MAX_LAPS = 2000
+/** 機種名などの文字列の上限（字）。 */
+export const MAX_TEXT_LENGTH = 100
