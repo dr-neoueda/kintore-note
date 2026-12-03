@@ -21,7 +21,7 @@ test.describe('Suunto の FIT の読み込み', () => {
     const metrics = page.getByRole('region', { name: '時計の値' })
     await expect(metrics).toContainText('10 時間')
     await expect(metrics).toContainText('52.1')
-    await expect(metrics).toContainText('良い')
+    await expect(metrics).toContainText('とても良い')
   })
 
   test('心拍ゾーン・1 km ごとの表・グラフ・コースが出る', async ({ page }) => {

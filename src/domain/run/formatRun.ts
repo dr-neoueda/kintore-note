@@ -1,13 +1,16 @@
 import { roundTo } from '../number'
 import type { RunSplit } from './runTypes'
 
-/** 走り終えたときに時計で選ぶ気分。Suunto の5段階（1 最悪 〜 5 最高）。 */
+/**
+ * 走り終えたときに時計で選ぶ気分。時計の表示と同じ名前にする。
+ * Suunto の5段階は Poor・Average・Good・Very good・Excellent（FIT の値 1〜5）。
+ */
 export const FEELING_LABELS: Readonly<Record<number, string>> = {
-  1: 'とても悪い',
-  2: '悪い',
-  3: 'ふつう',
-  4: '良い',
-  5: 'とても良い',
+  1: '悪い',
+  2: '平均',
+  3: '良い',
+  4: 'とても良い',
+  5: '最高',
 }
 
 const SECONDS_PER_MINUTE = 60

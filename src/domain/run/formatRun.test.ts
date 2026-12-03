@@ -25,13 +25,14 @@ describe('splitPaceSecPerKm', () => {
 })
 
 describe('FEELING_LABELS', () => {
-  test('時計で選ぶ5段階（1 が最悪、5 が最高）', () => {
+  test('時計で選ぶ5段階と同じ名前（Poor・Average・Good・Very good・Excellent）', () => {
+    // Suunto Run の実物の FIT で、時計で「平均」を選んだランの値が 2 だった（2026-12-03）
     expect([1, 2, 3, 4, 5].map((value) => FEELING_LABELS[value])).toEqual([
-      'とても悪い',
       '悪い',
-      'ふつう',
+      '平均',
       '良い',
       'とても良い',
+      '最高',
     ])
   })
 })
