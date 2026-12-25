@@ -1,5 +1,6 @@
 import { describe, test, expect, beforeEach } from 'vitest'
 import { resetDatabase } from '@/test/dbTestUtils'
+import { db } from './db'
 import { listActiveExercises } from './repositories/exerciseRepository'
 import { ensureSeeded, SEED_EXERCISES } from './seed'
 
@@ -52,5 +53,14 @@ describe('ensureSeeded', () => {
     // Assert
     expect(seeded).toBe(false)
     expect(await listActiveExercises()).toHaveLength(SEED_EXERCISES.length)
+  })
+
+  test('同時に2回呼ばれても、二重に入れず失敗もしない', async () => {
+    // Arrange & Act: StrictMode の開発時は起動処理が2回走る
+    const results = await Promise.all([ensureSeeded(), ensureSeeded()])
+
+    // Assert
+    expect([...results].sort()).toEqual([false, true])
+    expect(await db.exercises.count()).toBe(SEED_EXERCISES.length)
   })
 })

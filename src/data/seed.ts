@@ -61,30 +61,35 @@ export const SEED_EXERCISES: readonly NewExercise[] = [
 /**
  * 種目が1件も無ければ初期データを投入する。
  * 既にデータがある場合は何もしないため、毎回の起動で呼んでよい。
+ *
+ * 数えるのと入れるのを1つのトランザクションにする。分けると、起動処理が重なったとき
+ * （開発時の StrictMode など）に両方が 0 件と読み、二重に入れようとして起動に失敗する。
  */
 export async function ensureSeeded(
   nowIso: string = new Date().toISOString(),
 ): Promise<boolean> {
-  const count = await db.exercises.count()
-  if (count > 0) return false
+  return db.transaction('rw', db.exercises, async () => {
+    const count = await db.exercises.count()
+    if (count > 0) return false
 
-  await db.exercises.bulkAdd(
-    SEED_EXERCISES.map((exercise) => {
-      const muscleArchitecture = resolveArchitecture(exercise.name, exercise.muscleGroup)
+    await db.exercises.bulkAdd(
+      SEED_EXERCISES.map((exercise) => {
+        const muscleArchitecture = resolveArchitecture(exercise.name, exercise.muscleGroup)
 
-      return {
-        ...exercise,
-        // 初期種目はすべて明示しているが、型としては省略可能なため既定値で埋める
-        equipment: exercise.equipment ?? 'dumbbell',
-        dumbbellCount: exercise.dumbbellCount ?? 2,
-        muscleArchitecture,
-        target: defaultTargetForArchitecture(muscleArchitecture),
-        restSec: defaultRestSecForMuscleGroup(exercise.muscleGroup),
-        referenceUrl: null,
-        isArchived: false,
-        createdAt: nowIso,
-      }
-    }),
-  )
-  return true
+        return {
+          ...exercise,
+          // 初期種目はすべて明示しているが、型としては省略可能なため既定値で埋める
+          equipment: exercise.equipment ?? 'dumbbell',
+          dumbbellCount: exercise.dumbbellCount ?? 2,
+          muscleArchitecture,
+          target: defaultTargetForArchitecture(muscleArchitecture),
+          restSec: defaultRestSecForMuscleGroup(exercise.muscleGroup),
+          referenceUrl: null,
+          isArchived: false,
+          createdAt: nowIso,
+        }
+      }),
+    )
+    return true
+  })
 }
