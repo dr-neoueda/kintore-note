@@ -6,6 +6,8 @@ import styles from './MonthCalendar.module.css'
 
 interface MonthCalendarProps {
   readonly todayKey: DateKey
+  /** 最初に出す月を決める日。省けば今日の月から始める。 */
+  readonly initialDate?: DateKey
   /** 記録がある日。印を付けて、どこに記録済みかを分かるようにする。 */
   readonly recordedDates: ReadonlySet<DateKey>
   readonly onSelect: (date: DateKey) => void
@@ -18,8 +20,13 @@ interface MonthCalendarProps {
  * change が飛び、過去の日を選べない。ネイティブの選択 UI に頼らず自前で描く。
  * ついでに、記録がある日が一目で分かるようになる。
  */
-export function MonthCalendar({ todayKey, recordedDates, onSelect }: MonthCalendarProps) {
-  const [monthKey, setMonthKey] = useState(() => toMonthKey(todayKey))
+export function MonthCalendar({
+  todayKey,
+  initialDate = todayKey,
+  recordedDates,
+  onSelect,
+}: MonthCalendarProps) {
+  const [monthKey, setMonthKey] = useState(() => toMonthKey(initialDate))
 
   const weeks = buildMonthGrid(monthKey)
   const isCurrentMonth = monthKey === toMonthKey(todayKey)

@@ -19,8 +19,11 @@ export interface BodyMeasurementValues {
 
 interface BodyMeasurementSheetProps {
   readonly isOpen: boolean
-  /** 開いたときに記録する日。ここから過去の日にも移せる。 */
+  /** 開いたときに記録する日。ここから別の日にも移せる。 */
+  readonly initialDate: DateKey
+  /** 今日。これより先の日は選べない。 */
   readonly todayKey: DateKey
+  /** initialDate に既にある記録。 */
   readonly measurement: BodyMeasurement | undefined
   /** 身長は日々変わらないので設定として持ち、測定とは別に保存する。 */
   readonly heightCm: number | null
@@ -100,6 +103,7 @@ function toOptionalNumber(text: string): number | null {
  */
 export function BodyMeasurementSheet({
   isOpen,
+  initialDate,
   todayKey,
   measurement,
   heightCm,
@@ -108,7 +112,7 @@ export function BodyMeasurementSheet({
   onSubmit,
   onChangeHeightCm,
 }: BodyMeasurementSheetProps) {
-  const [date, setDate] = useState<DateKey>(todayKey)
+  const [date, setDate] = useState<DateKey>(initialDate)
   const [isCalendarOpen, setIsCalendarOpen] = useState(false)
   const [texts, setTexts] = useState<Texts>(toTexts(measurement))
   const [heightText, setHeightText] = useState(heightCm === null ? '' : String(heightCm))
@@ -119,7 +123,7 @@ export function BodyMeasurementSheet({
 
   useResetOnOpen(isOpen, () => {
     loadTokenRef.current += 1
-    setDate(todayKey)
+    setDate(initialDate)
     setIsCalendarOpen(false)
     setTexts(toTexts(measurement))
     setHeightText(heightCm === null ? '' : String(heightCm))
@@ -211,6 +215,7 @@ export function BodyMeasurementSheet({
         {isCalendarOpen && (
           <MonthCalendar
             todayKey={todayKey}
+            initialDate={date}
             recordedDates={recordedDates}
             onSelect={handleSelectDate}
           />

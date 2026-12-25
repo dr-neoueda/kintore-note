@@ -1,19 +1,12 @@
-import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { BackupReminderBanner } from '@/components/BackupReminderBanner'
 import { PageHeader } from '@/components/PageHeader'
-import {
-  listMeasurements,
-  saveMeasurement,
-} from '@/data/repositories/measurementRepository'
-import { getSettings, updateSettings } from '@/data/repositories/settingsRepository'
 import { listTemplates } from '@/data/repositories/templateRepository'
-import { formatDateLabel, type DateKey } from '@/domain/date'
-import { formatWeightKg } from '@/domain/weight'
+import { formatDateLabel } from '@/domain/date'
 import { useExercises } from '@/hooks/useExercises'
 import { useLastSessions } from '@/hooks/useLastSessions'
 import { useTodayKey } from '@/hooks/useTodayKey'
-import { BodyMeasurementSheet } from '../body/BodyMeasurementSheet'
+import { BodyMeasurementButton } from '../body/BodyMeasurementButton'
 import { CardioSection } from '../cardio/CardioSection'
 import { WorkoutEditorBody } from '../workout/WorkoutEditorBody'
 import { useWorkoutEditor } from '../workout/useWorkoutEditor'
@@ -31,14 +24,6 @@ export function TodayPage() {
   const { workout, summary } = editor
 
   const energy = useDailyEnergy(todayKey, editor.sets)
-  const [isMeasurementOpen, setIsMeasurementOpen] = useState(false)
-
-  const settings = useLiveQuery(() => getSettings(), [])
-  const measurements = useLiveQuery(() => listMeasurements(), [])
-  const measuredDates = useMemo(
-    () => new Set<DateKey>((measurements ?? []).map((entry) => entry.date)),
-    [measurements],
-  )
 
   const hasSections = editor.sectionExerciseIds.length > 0
   const hasTemplates = templates !== undefined && templates.length > 0
@@ -74,22 +59,7 @@ export function TodayPage() {
         </div>
 
         <div className={styles.dailyButtons}>
-          <button
-            type="button"
-            className={styles.noteButton}
-            aria-label="体組成を記録"
-            onClick={() => setIsMeasurementOpen(true)}
-          >
-            {energy.measurement === undefined ? (
-              '体組成を記録'
-            ) : (
-              <span className={styles.noteValue}>
-                {formatWeightKg(energy.measurement.weightKg)} kg
-                {energy.measurement.bodyFatPercent !== null &&
-                  ` · ${energy.measurement.bodyFatPercent}%`}
-              </span>
-            )}
-          </button>
+          <BodyMeasurementButton date={todayKey} measurement={energy.measurement} />
           <button
             type="button"
             className={styles.noteButton}
@@ -132,22 +102,6 @@ export function TodayPage() {
 
         <CardioSection date={todayKey} weightKg={energy.weightKg} />
       </div>
-
-      <BodyMeasurementSheet
-        isOpen={isMeasurementOpen}
-        todayKey={todayKey}
-        measurement={energy.measurement}
-        heightCm={settings?.heightCm ?? null}
-        recordedDates={measuredDates}
-        onClose={() => setIsMeasurementOpen(false)}
-        onSubmit={(date, values) =>
-          saveMeasurement(date, values, new Date().toISOString())
-        }
-        onChangeHeightCm={async (heightCm) => {
-          await updateSettings({ heightCm })
-        }}
-      />
-
     </>
   )
 }

@@ -1,0 +1,23 @@
+.button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  text-align: left;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.button:active {
+  opacity: 0.6;
+}
+
+.value {
+  color: var(--text);
+  font-weight: 600;
+}

@@ -1,12 +1,10 @@
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useParams } from 'react-router-dom'
 import { PageHeader } from '@/components/PageHeader'
-import { getMeasurementByDate } from '@/data/repositories/measurementRepository'
 import { deleteWorkout } from '@/data/repositories/workoutRepository'
 import { formatDateLabelWithYear, isValidDateKey } from '@/domain/date'
-import { formatWeightKg } from '@/domain/weight'
 import { useExercises } from '@/hooks/useExercises'
 import { useLastSessions } from '@/hooks/useLastSessions'
+import { BodyMeasurementButton } from '../body/BodyMeasurementButton'
 import { CardioSection } from '../cardio/CardioSection'
 import { useDailyEnergy } from '../today/useDailyEnergy'
 import { WorkoutEditorBody } from '../workout/WorkoutEditorBody'
@@ -22,10 +20,6 @@ export function WorkoutDetailPage() {
   const editor = useWorkoutEditor({ dateKey: date })
   const { workout, summary } = editor
 
-  const measurement = useLiveQuery(
-    () => (isValidDateKey(date) ? getMeasurementByDate(date) : Promise.resolve(undefined)),
-    [date],
-  )
   // その日に測っていなくても、直近の体重があれば消費を出せる
   const energy = useDailyEnergy(date, editor.sets)
   const weightKg = energy.weightKg
@@ -73,15 +67,9 @@ export function WorkoutDetailPage() {
             <div className={styles.metricValue}>{summary.workingSetCount}</div>
             <div className={styles.metricLabel}>セット</div>
           </div>
-          {measurement !== undefined && (
-            <div className={styles.metric}>
-              <div className={styles.metricValue}>
-                {formatWeightKg(measurement.weightKg)} kg
-              </div>
-              <div className={styles.metricLabel}>体重</div>
-            </div>
-          )}
         </div>
+
+        <BodyMeasurementButton date={date} measurement={energy.measurement} />
 
         <button
           type="button"

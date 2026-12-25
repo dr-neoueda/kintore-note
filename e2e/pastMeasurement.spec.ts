@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
+import { selectDateInCalendar } from './helpers/calendar'
+import { waitForPersisted } from './helpers/persistence'
 
 /** 測り忘れた日の体組成と、身長から出す BMI。 */
 
@@ -70,6 +72,107 @@ test.describe('過去の体組成', () => {
 
     // Assert: 今日の値を持ち込まない
     await expect(page.getByLabel('体重')).toHaveValue('')
+  })
+})
+
+/** 先月の指定した日の 'YYYY-MM-DD'。今日が何日でも過去になる。 */
+function lastMonthDateKey(day: number): string {
+  const today = new Date()
+  const target = new Date(today.getFullYear(), today.getMonth() - 1, day)
+  const month = String(target.getMonth() + 1).padStart(2, '0')
+  return `${target.getFullYear()}-${month}-${String(day).padStart(2, '0')}`
+}
+
+/** 'YYYY-MM-DD' を画面の「2026年11月15日」の形にする。 */
+function toDateLabel(dateKey: string): string {
+  const [year, month, day] = dateKey.split('-').map(Number)
+  return `${year}年${month}月${day}日`
+}
+
+async function openHistoryDay(page: Page, dateKey: string): Promise<void> {
+  await page.goto('/history')
+  await selectDateInCalendar(page, dateKey)
+  await expect(page).toHaveURL(new RegExp(`/history/${dateKey}$`))
+}
+
+/** 確定して保存された体組成の件数。 */
+async function countMeasurements(page: Page): Promise<number> {
+  await waitForPersisted(page, 'measurements', 1)
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const request = indexedDB.open('kintore-note')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+          const count = request.result
+            .transaction('measurements', 'readonly')
+            .objectStore('measurements')
+            .count()
+          count.onsuccess = () => {
+            request.result.close()
+            resolve(count.result)
+          }
+          count.onerror = () => reject(count.error)
+        }
+      }),
+  )
+}
+
+test.describe('履歴の過去の日から体組成を記録する', () => {
+  test('その日の日付でシートが開き、保存するとその日に出る', async ({ page }) => {
+    // Arrange
+    const target = lastMonthDateKey(15)
+    await openHistoryDay(page, target)
+
+    // Act
+    await page.getByRole('button', { name: '体組成を記録' }).click()
+    await expect(page.getByTestId('measurement-date')).toContainText(toDateLabel(target))
+    await page.getByLabel('体重').fill('68.5')
+    await page.getByLabel('体脂肪率').fill('15.2')
+    await page.getByRole('button', { name: '保存する' }).click()
+
+    // Assert: その日の画面に出て、今日の記録にはならない
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: '体組成を記録' })).toHaveText('68.5 kg · 15.2%')
+    await waitForPersisted(page, 'measurements', 1)
+    await page.goto('/')
+    await expect(page.getByRole('button', { name: '体組成を記録' })).toHaveText('体組成を記録')
+  })
+
+  test('記録済みの日を開くと値が入っていて、直しても件数は増えない', async ({ page }) => {
+    // Arrange
+    const target = lastMonthDateKey(15)
+    await openHistoryDay(page, target)
+    const button = page.getByRole('button', { name: '体組成を記録' })
+    await button.click()
+    await page.getByLabel('体重').fill('68.5')
+    await page.getByRole('button', { name: '保存する' }).click()
+    await expect(button).toHaveText('68.5 kg')
+
+    // Act
+    await button.click()
+    await expect(page.getByLabel('体重')).toHaveValue('68.5')
+    await page.getByLabel('体重').fill('67.9')
+    await page.getByRole('button', { name: '保存する' }).click()
+
+    // Assert
+    await expect(button).toHaveText('67.9 kg')
+    expect(await countMeasurements(page)).toBe(1)
+  })
+
+  test('シートのカレンダーは、開いている日の月から始まる', async ({ page }) => {
+    // Arrange
+    const target = lastMonthDateKey(15)
+    await openHistoryDay(page, target)
+    await page.getByRole('button', { name: '体組成を記録' }).click()
+
+    // Act
+    await page.getByRole('button', { name: '別の日にする' }).click()
+
+    // Assert: 今月ではなく先月が出る。今日までは進める
+    const monthLabel = toDateLabel(target).replace(/\d+日$/, '')
+    await expect(page.getByRole('dialog').getByRole('heading')).toHaveText(monthLabel)
+    await expect(page.getByRole('button', { name: '次の月' })).toBeEnabled()
   })
 })
 
